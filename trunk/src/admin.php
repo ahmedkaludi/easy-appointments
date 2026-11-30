@@ -843,6 +843,19 @@ class EAAdminPanel
             array($this, 'new_reports_page')
         );
 
+        // Customer Feedback
+        $page_feedback_suffix = null;
+        if ((string) $this->options->get_option_value('feedback.enabled', '0') === '1') {
+            $page_feedback_suffix = add_submenu_page(
+                'easy_app_top_level',
+                __('Customer Feedback', 'easy-appointments'),
+                __('Customer Feedback', 'easy-appointments'),
+                $this->user_capability_callback('manage_options', 'easy_app_feedback'),
+                'easy_app_feedback',
+                array($this, 'feedback_page')
+            );
+        }
+
         // Overview - report
         $page_report_suffix = add_submenu_page(
             'easy_app_top_level',
@@ -877,6 +890,9 @@ class EAAdminPanel
         add_action('load-' . $page_app_suffix, array($this, 'add_appointments_js'));
         add_action('load-' . $page_report_suffix, array($this, 'add_report_js'));
         add_action('load-' . $page_customer_suffix, array($this, 'add_customer_js'));
+        if ($page_feedback_suffix) {
+            add_action('load-' . $page_feedback_suffix, array($this, 'add_feedback_js'));
+        }
     }
 
     public function easy_app_help_support()
@@ -1020,7 +1036,93 @@ class EAAdminPanel
             array($this, 'reports_page')
         );
 
+        if ((string) $this->options->get_option_value('feedback.enabled', '0') === '1') {
+            $page_feedback_suffix = add_submenu_page(
+                'easy_app_top_level',
+                __('Customer Feedback', 'easy-appointments'),
+                __('Customer Feedback', 'easy-appointments'),
+                $this->user_capability_callback('manage_options', 'easy_app_feedback'),
+                'easy_app_feedback',
+                array($this, 'feedback_page')
+            );
+
+            add_action('load-' . $page_feedback_suffix, array($this, 'add_feedback_js'));
+        }
+
         add_action('load-' . $page_report_suffix, array($this, 'add_report_js'));
+    }
+
+    /**
+     * Enqueue New UI styles and scripts for the Customer Feedback admin page
+     */
+    public function add_feedback_js()
+    {
+        $base_dir = EA_PLUGIN_DIR . 'new-ui/assets/';
+        $base_url = EA_PLUGIN_URL . 'new-ui/assets/';
+
+        $manage_css_file   = $base_dir . 'css/manage.css';
+        $feedback_css_file = $base_dir . 'css/feedback.css';
+        $common_js_file    = $base_dir . 'js/common.js';
+        $feedback_js_file  = $base_dir . 'js/feedback.js';
+
+        $manage_css_ver   = file_exists($manage_css_file) ? filemtime($manage_css_file) : EASY_APPOINTMENTS_VERSION;
+        $feedback_css_ver = file_exists($feedback_css_file) ? filemtime($feedback_css_file) : EASY_APPOINTMENTS_VERSION;
+        $common_js_ver    = file_exists($common_js_file) ? filemtime($common_js_file) : EASY_APPOINTMENTS_VERSION;
+        $feedback_js_ver  = file_exists($feedback_js_file) ? filemtime($feedback_js_file) : EASY_APPOINTMENTS_VERSION;
+
+        wp_enqueue_style(
+            'ea-new-manage-ui',
+            $base_url . 'css/manage.css',
+            array(),
+            $manage_css_ver
+        );
+
+        wp_enqueue_style(
+            'ea-new-feedback-ui',
+            $base_url . 'css/feedback.css',
+            array('ea-new-manage-ui'),
+            $feedback_css_ver
+        );
+
+        wp_enqueue_script(
+            'ea-new-common-ui',
+            $base_url . 'js/common.js',
+            array('jquery'),
+            $common_js_ver,
+            true
+        );
+
+        wp_enqueue_script(
+            'ea-new-feedback-ui',
+            $base_url . 'js/feedback.js',
+            array('jquery', 'ea-new-common-ui'),
+            $feedback_js_ver,
+            true
+        );
+
+        wp_localize_script('ea-new-feedback-ui', 'eaNewFeedbackUI', array(
+            'ajaxUrl' => admin_url('admin-ajax.php'),
+            'nonce'   => wp_create_nonce('ea_feedback_admin'),
+            'i18n'    => array(
+                'delete'                => esc_html__('Delete', 'easy-appointments'),
+                'cancel'                => esc_html__('Cancel', 'easy-appointments'),
+                'deleteTitle'           => esc_html__('Delete Feedback', 'easy-appointments'),
+                'deleteSelectedTitle'   => esc_html__('Delete Feedback', 'easy-appointments'),
+                'confirmDelete'         => esc_html__('Are you sure you want to delete this feedback entry?', 'easy-appointments'),
+                /* translators: %d: number of feedback entries */
+                'confirmDeleteSelected' => esc_html__('Delete %d selected feedback entries?', 'easy-appointments'),
+                'deletedSuccess'        => esc_html__('Feedback deleted successfully.', 'easy-appointments'),
+                'genericError'          => esc_html__('Something went wrong. Please try again.', 'easy-appointments'),
+            ),
+        ));
+    }
+
+    /**
+     * Render Customer Feedback admin page
+     */
+    public function feedback_page()
+    {
+        require_once EA_SRC_DIR . 'templates/feedback.tpl.php';
     }
 
     /**

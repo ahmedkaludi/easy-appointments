@@ -85,6 +85,7 @@ class EA_Settings_New_UI
         'compatibility.mode',
         'is_multiple_booking_allowed',
         'services.allow_multiple',
+        'feedback.enabled',
         'services.order_by_sequence',
         'daily_schedule.enabled',
         'max.appointments',

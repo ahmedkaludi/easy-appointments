@@ -415,6 +415,148 @@
             $date.datepicker('option', { minDate: bounds.minDate, maxDate: bounds.maxDate });
         },
 
+        hasLocalFeedbackSubmitted: function (email) {
+            if (typeof localStorage === 'undefined') {
+                return false;
+            }
+            try {
+                var raw = localStorage.getItem('ea_feedback_submitted_users');
+                var list = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(list)) return false;
+                var key = email ? String(email).trim().toLowerCase() : '__anon__';
+                return list.indexOf(key) !== -1;
+            } catch (e) {
+                return false;
+            }
+        },
+
+        markLocalFeedbackSubmitted: function (email) {
+            if (typeof localStorage === 'undefined') {
+                return;
+            }
+            try {
+                var raw = localStorage.getItem('ea_feedback_submitted_users');
+                var list = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(list)) list = [];
+                var key = email ? String(email).trim().toLowerCase() : '__anon__';
+                if (list.indexOf(key) === -1) {
+                    list.push(key);
+                    localStorage.setItem('ea_feedback_submitted_users', JSON.stringify(list));
+                }
+            } catch (e) {}
+        },
+
+        renderCustomerFeedbackBox: function (response) {
+            var plugin = this;
+            if (typeof ea_settings === 'undefined' || ea_settings['feedback.enabled'] !== '1') {
+                return;
+            }
+            if (!response || response.ask_feedback !== true || !response.appointment_id || !response.feedback_token) {
+                return;
+            }
+            var custEmail = response.feedback_email || '';
+            if (plugin.hasLocalFeedbackSubmitted(custEmail)) {
+                return;
+            }
+
+            plugin.$element.find('#ea-feedback-box').remove();
+
+            var $box = jQuery(
+                '<div id="ea-feedback-box" class="ea-feedback-card">' +
+                    '<h4 class="ea-feedback-title">' + _.escape(ea_settings['trans.feedback-title'] || 'How was your booking experience?') + '</h4>' +
+                    '<p class="ea-feedback-subtitle">' + _.escape(ea_settings['trans.feedback-subtitle'] || 'We would love your quick rating and feedback.') + '</p>' +
+                    '<div class="ea-feedback-stars" role="radiogroup" aria-label="Rating">' +
+                        '<button type="button" class="ea-feedback-star" data-rating="1" aria-label="1 star">&#9733;</button>' +
+                        '<button type="button" class="ea-feedback-star" data-rating="2" aria-label="2 stars">&#9733;</button>' +
+                        '<button type="button" class="ea-feedback-star" data-rating="3" aria-label="3 stars">&#9733;</button>' +
+                        '<button type="button" class="ea-feedback-star" data-rating="4" aria-label="4 stars">&#9733;</button>' +
+                        '<button type="button" class="ea-feedback-star" data-rating="5" aria-label="5 stars">&#9733;</button>' +
+                    '</div>' +
+                    '<textarea class="ea-feedback-comment" rows="3" maxlength="1000" placeholder="' + _.escape(ea_settings['trans.feedback-comment-placeholder'] || 'Share your thoughts or suggestions (optional)...') + '"></textarea>' +
+                    '<div class="ea-feedback-error" style="display:none;"></div>' +
+                    '<div class="ea-feedback-actions">' +
+                        '<button type="button" class="ea-feedback-submit">' + _.escape(ea_settings['trans.feedback-submit'] || 'Submit Feedback') + '</button>' +
+                        '<button type="button" class="ea-feedback-skip">' + _.escape(ea_settings['trans.feedback-skip'] || 'No thanks') + '</button>' +
+                    '</div>' +
+                '</div>'
+            );
+
+            var $successBox = plugin.$element.find('#ea-success-box:visible');
+            if ($successBox.length) {
+                var $btns = $successBox.find('#ea-overview-buttons');
+                if ($btns.length) {
+                    $btns.before($box);
+                } else {
+                    $successBox.append($box);
+                }
+            } else {
+                var $final = plugin.$element.find('.step.final');
+                if ($final.length) {
+                    $final.append($box);
+                } else {
+                    plugin.$element.append($box);
+                }
+            }
+
+            var selectedRating = 0;
+            function paintStars(upto) {
+                $box.find('.ea-feedback-star').each(function () {
+                    var r = parseInt(jQuery(this).data('rating'), 10);
+                    jQuery(this).toggleClass('is-active', r <= upto);
+                });
+            }
+
+            $box.on('mouseenter', '.ea-feedback-star', function () {
+                paintStars(parseInt(jQuery(this).data('rating'), 10));
+            }).on('mouseleave', '.ea-feedback-stars', function () {
+                paintStars(selectedRating);
+            }).on('click', '.ea-feedback-star', function (e) {
+                e.preventDefault();
+                selectedRating = parseInt(jQuery(this).data('rating'), 10);
+                paintStars(selectedRating);
+                $box.find('.ea-feedback-error').hide().text('');
+            });
+
+            $box.on('click', '.ea-feedback-skip', function (e) {
+                e.preventDefault();
+                $box.fadeOut(150, function () { $box.remove(); });
+            });
+
+            $box.on('click', '.ea-feedback-submit', function (e) {
+                e.preventDefault();
+                if (selectedRating < 1 || selectedRating > 5) {
+                    $box.find('.ea-feedback-error').text(ea_settings['trans.feedback-rating-required'] || 'Please select a star rating before submitting.').show();
+                    return;
+                }
+                var $btn = jQuery(this);
+                $btn.prop('disabled', true).text(ea_settings['trans.feedback-submitting'] || 'Submitting...');
+                $box.find('.ea-feedback-error').hide();
+
+                jQuery.post(ea_ajaxurl, {
+                    action: 'ea_submit_feedback',
+                    check: ea_settings['check'],
+                    appointment_id: response.appointment_id,
+                    feedback_token: response.feedback_token,
+                    feedback_email: response.feedback_email || '',
+                    feedback_name: response.feedback_name || '',
+                    rating: selectedRating,
+                    comment: $box.find('.ea-feedback-comment').val()
+                }, function (res) {
+                    plugin.markLocalFeedbackSubmitted(custEmail);
+                    $box.html(
+                        '<div class="ea-feedback-thanks">' +
+                            '<span class="ea-feedback-thanks-icon">&#10003;</span> ' +
+                            '<span>' + _.escape(ea_settings['trans.feedback-thank-you'] || 'Thank you for your feedback!') + '</span>' +
+                        '</div>'
+                    );
+                }, 'json').fail(function (xhr) {
+                    var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : (ea_settings['trans.internal-error'] || 'Internal error. Please try again later.');
+                    $box.find('.ea-feedback-error').text(msg).show();
+                    $btn.prop('disabled', false).text(ea_settings['trans.feedback-submit'] || 'Submit Feedback');
+                });
+            });
+        },
+
         vacation: function(workerId, day, serviceId=null) {
             var response = [true, day, ''];
             var serviceIds = serviceId ? String(serviceId).split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
@@ -2230,6 +2372,7 @@
                 plugin.$element.find('.g-recaptcha').remove();
 
                 plugin.triggerEvent();
+                plugin.renderCustomerFeedbackBox(response);
 
                 var redirected = false;
                 options.worker_name = plugin.$element.find('select[name="worker"] option:selected, [name="worker"] option:selected').first().text();

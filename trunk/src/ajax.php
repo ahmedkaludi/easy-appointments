@@ -109,6 +109,9 @@ class EAAjax
         add_action('wp_ajax_ea_notify_admin_booking_issue', array($this, 'ajax_notify_admin_booking_issue'));
         add_action('wp_ajax_nopriv_ea_notify_admin_booking_issue', array($this, 'ajax_notify_admin_booking_issue'));
 
+        add_action('wp_ajax_ea_submit_feedback', array($this, 'ajax_submit_feedback'));
+        add_action('wp_ajax_nopriv_ea_submit_feedback', array($this, 'ajax_submit_feedback'));
+
         // end frontend
         add_action('easy_ea_new_app', array($this, 'add_customer_data'), 1000);
 
@@ -204,6 +207,7 @@ class EAAjax
             add_action('wp_ajax_ea_full_export', [$this, 'ea_ajax_full_export']);
             add_action('wp_ajax_ea_full_import', [$this, 'ea_ajax_full_import']);
             add_action('wp_ajax_ea_export_appointments_excel', [$this,'ea_export_appointments_excel']);
+            add_action('wp_ajax_ea_delete_feedback', array($this, 'ajax_delete_feedback'));
 
             
         }
@@ -2291,9 +2295,303 @@ class EAAjax
             }
         }
 
+        $feedback_app = !empty($primary_app) ? $primary_app : $appointment;
+        $primary_app_id = isset($feedback_app['id']) ? (int) $feedback_app['id'] : 0;
+
         $response = new stdClass();
         $response->message = 'Ok';
+        $response->appointment_id = $primary_app_id;
+        $response->ask_feedback = false;
+
+        if ($primary_app_id > 0 && $this->options->get_option_value('feedback.enabled', '0') === '1') {
+            $cust_info = $this->extract_appointment_customer_info($primary_app_id, $data);
+            $user_id = is_user_logged_in() ? get_current_user_id() : 0;
+            if (!$this->has_user_submitted_feedback($user_id, $cust_info['email'])) {
+                $response->ask_feedback = true;
+                $response->feedback_email = $cust_info['email'];
+                $response->feedback_name  = $cust_info['name'];
+                $response->feedback_token = wp_hash('ea_feedback_' . $primary_app_id . '|' . $cust_info['email'] . '|' . $cust_info['name']);
+            }
+        }
+
         $this->send_ok_json_result($response);
+    }
+
+    /**
+     * Lazily ensure the wp_ea_feedback table exists on existing installs without re-activation.
+     */
+    private function ensure_feedback_table_exists()
+    {
+        if (get_option('ea_feedback_table_ready') === '1') {
+            return;
+        }
+
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'ea_feedback';
+        $charset_collate = $wpdb->get_charset_collate();
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $wpdb->query(
+            "CREATE TABLE IF NOT EXISTS {$table_name} (
+                id int(11) NOT NULL AUTO_INCREMENT,
+                appointment_id int(11) DEFAULT NULL,
+                user_id int(11) DEFAULT NULL,
+                customer_email varchar(255) DEFAULT NULL,
+                customer_name varchar(255) DEFAULT NULL,
+                service_id int(11) DEFAULT NULL,
+                worker_id int(11) DEFAULT NULL,
+                location_id int(11) DEFAULT NULL,
+                rating tinyint(1) NOT NULL,
+                comment text DEFAULT NULL,
+                created datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (id),
+                KEY feedback_user (user_id),
+                KEY feedback_email (customer_email),
+                KEY feedback_app (appointment_id)
+            ) {$charset_collate}"
+        );
+
+        update_option('ea_feedback_table_ready', '1');
+    }
+
+    /**
+     * Check whether this customer (by WP user_id or normalized email) has already submitted feedback.
+     *
+     * @param int    $user_id
+     * @param string $email
+     * @return bool
+     */
+    private function has_user_submitted_feedback($user_id, $email = '')
+    {
+        $this->ensure_feedback_table_exists();
+
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'ea_feedback';
+        $uid = (int) $user_id;
+        $norm_email = strtolower(trim((string) $email));
+
+        if ($uid > 0 && $norm_email !== '') {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $count = (int) $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT COUNT(*) FROM {$table_name} WHERE user_id = %d OR LOWER(customer_email) = %s",
+                    $uid,
+                    $norm_email
+                )
+            );
+            return $count > 0;
+        }
+
+        if ($uid > 0) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $count = (int) $wpdb->get_var(
+                $wpdb->prepare("SELECT COUNT(*) FROM {$table_name} WHERE user_id = %d", $uid)
+            );
+            return $count > 0;
+        }
+
+        if ($norm_email !== '') {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $count = (int) $wpdb->get_var(
+                $wpdb->prepare("SELECT COUNT(*) FROM {$table_name} WHERE LOWER(customer_email) = %s", $norm_email)
+            );
+            return $count > 0;
+        }
+
+        return false;
+    }
+
+    /**
+     * Extract normalized customer email and name for an appointment from request payload or DB fields.
+     *
+     * @param int   $app_id
+     * @param array $request_data
+     * @return array{email:string,name:string}
+     */
+    private function extract_appointment_customer_info($app_id, $request_data = array())
+    {
+        $email = '';
+        $name  = '';
+
+        foreach (array('email', 'e-mail', 'e_mail') as $ekey) {
+            if (!empty($request_data[$ekey])) {
+                $candidate = sanitize_email(wp_unslash($request_data[$ekey]));
+                if (is_email($candidate)) {
+                    $email = strtolower(trim($candidate));
+                    break;
+                }
+            }
+        }
+
+        foreach (array('name', 'customer_name', 'first_name') as $nkey) {
+            if (!empty($request_data[$nkey])) {
+                $name = sanitize_text_field(wp_unslash($request_data[$nkey]));
+                break;
+            }
+        }
+
+        if (($email === '' || $name === '') && $app_id > 0) {
+            $app_full = $this->models->get_appintment_by_id($app_id);
+            if (is_array($app_full)) {
+                if ($email === '') {
+                    foreach (array('email', 'e-mail', 'e_mail') as $ekey) {
+                        if (!empty($app_full[$ekey]) && is_email($app_full[$ekey])) {
+                            $email = strtolower(trim($app_full[$ekey]));
+                            break;
+                        }
+                    }
+                    // Also check custom EMAIL meta fields if standard slug wasn't matched
+                    if ($email === '') {
+                        $email_vals = $this->models->get_email_values_for_app_id($app_id);
+                        if (!empty($email_vals) && is_email($email_vals[0])) {
+                            $email = strtolower(trim($email_vals[0]));
+                        }
+                    }
+                }
+                if ($name === '') {
+                    foreach (array('name', 'customer_name', 'first_name') as $nkey) {
+                        if (!empty($app_full[$nkey])) {
+                            $name = sanitize_text_field($app_full[$nkey]);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        return array(
+            'email' => $email,
+            'name'  => $name,
+        );
+    }
+
+    /**
+     * Submit post-booking customer feedback (enforced once per user/email).
+     */
+    public function ajax_submit_feedback()
+    {
+        $this->validate_nonce();
+
+        if ($this->options->get_option_value('feedback.enabled', '0') !== '1') {
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => 'Customer feedback is disabled')));
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce already validated above
+        $app_id   = isset($_POST['appointment_id']) ? absint(wp_unslash($_POST['appointment_id'])) : (isset($_GET['appointment_id']) ? absint(wp_unslash($_GET['appointment_id'])) : 0);
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $token    = isset($_POST['feedback_token']) ? sanitize_text_field(wp_unslash($_POST['feedback_token'])) : (isset($_GET['feedback_token']) ? sanitize_text_field(wp_unslash($_GET['feedback_token'])) : '');
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $fb_email = isset($_POST['feedback_email']) ? strtolower(trim(sanitize_email(wp_unslash($_POST['feedback_email'])))) : (isset($_GET['feedback_email']) ? strtolower(trim(sanitize_email(wp_unslash($_GET['feedback_email'])))) : '');
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $fb_name  = isset($_POST['feedback_name']) ? sanitize_text_field(wp_unslash($_POST['feedback_name'])) : (isset($_GET['feedback_name']) ? sanitize_text_field(wp_unslash($_GET['feedback_name'])) : '');
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $rating   = isset($_POST['rating']) ? intval(wp_unslash($_POST['rating'])) : (isset($_GET['rating']) ? intval(wp_unslash($_GET['rating'])) : 0);
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $comment  = isset($_POST['comment']) ? sanitize_textarea_field(wp_unslash($_POST['comment'])) : (isset($_GET['comment']) ? sanitize_textarea_field(wp_unslash($_GET['comment'])) : '');
+
+        $expected_token = wp_hash('ea_feedback_' . $app_id . '|' . $fb_email . '|' . $fb_name);
+        if ($app_id <= 0 || empty($token) || !hash_equals($expected_token, $token)) {
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => 'Invalid feedback token')));
+        }
+
+        if ($rating < 1 || $rating > 5) {
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => 'Rating must be between 1 and 5')));
+        }
+
+        $appointment = $this->models->get_row('ea_appointments', $app_id, ARRAY_A);
+        if (empty($appointment) || in_array($appointment['status'], array('reservation', 'abandoned'), true)) {
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => 'Appointment not eligible for feedback')));
+        }
+
+        $cust_info = $this->extract_appointment_customer_info($app_id, array('email' => $fb_email, 'name' => $fb_name));
+        $user_id   = is_user_logged_in() ? get_current_user_id() : (!empty($appointment['user']) ? (int) $appointment['user'] : 0);
+
+        if ($this->has_user_submitted_feedback($user_id, $cust_info['email'])) {
+            $resp = new stdClass();
+            $resp->saved = false;
+            $resp->already_submitted = true;
+            $this->send_ok_json_result($resp);
+        }
+
+        $this->ensure_feedback_table_exists();
+
+        global $wpdb;
+        $inserted = $wpdb->insert(
+            $wpdb->prefix . 'ea_feedback',
+            array(
+                'appointment_id' => $app_id,
+                'user_id'        => $user_id > 0 ? $user_id : null,
+                'customer_email' => $cust_info['email'] !== '' ? $cust_info['email'] : null,
+                'customer_name'  => $cust_info['name'] !== '' ? $cust_info['name'] : null,
+                'service_id'     => !empty($appointment['service']) ? (int) $appointment['service'] : null,
+                'worker_id'      => !empty($appointment['worker']) ? (int) $appointment['worker'] : null,
+                'location_id'    => !empty($appointment['location']) ? (int) $appointment['location'] : null,
+                'rating'         => $rating,
+                'comment'        => $comment,
+                'created'        => current_time('mysql'),
+            ),
+            array('%d', '%d', '%s', '%s', '%d', '%d', '%d', '%d', '%s', '%s')
+        );
+
+        if ($inserted === false) {
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => 'Failed to save feedback')));
+        }
+
+        $resp = new stdClass();
+        $resp->saved = true;
+        $resp->id = (int) $wpdb->insert_id;
+        $this->send_ok_json_result($resp);
+    }
+
+    /**
+     * Delete one or more customer feedback entries from the admin page.
+     */
+    public function ajax_delete_feedback()
+    {
+        if (!is_user_logged_in()) {
+            wp_send_json_error(array('message' => esc_html__('Unauthorized', 'easy-appointments')), 401);
+        }
+
+        $this->validate_access_rights('settings', 'manage_options');
+        check_ajax_referer('ea_feedback_admin', 'nonce');
+
+        $ids = array();
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        if (isset($_POST['ids']) && is_array($_POST['ids'])) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            $ids = array_filter(array_map('absint', wp_unslash($_POST['ids'])));
+        } elseif (isset($_POST['id'])) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            $single_id = absint(wp_unslash($_POST['id']));
+            if ($single_id > 0) {
+                $ids[] = $single_id;
+            }
+        }
+
+        $ids = array_values(array_unique($ids));
+        if (empty($ids)) {
+            wp_send_json_error(array('message' => esc_html__('Invalid feedback ID', 'easy-appointments')), 400);
+        }
+
+        $this->ensure_feedback_table_exists();
+        global $wpdb;
+        $table_name   = $wpdb->prefix . 'ea_feedback';
+        $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.NotPrepared
+        $deleted = $wpdb->query($wpdb->prepare("DELETE FROM {$table_name} WHERE id IN ({$placeholders})", ...$ids));
+        if ($deleted === false) {
+            wp_send_json_error(array('message' => esc_html__('Failed to delete feedback', 'easy-appointments')), 500);
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $stats = $wpdb->get_row("SELECT COUNT(*) AS total_count, COALESCE(AVG(rating), 0) AS avg_rating FROM {$table_name}");
+
+        wp_send_json_success(array(
+            'deleted'     => true,
+            'total_count' => (int) ($stats ? $stats->total_count : 0),
+            'avg_rating'  => number_format((float) ($stats ? $stats->avg_rating : 0), 1),
+        ));
     }
 
     public function ajax_cancel_appointment()
@@ -3900,6 +4198,7 @@ class EAAjax
             'max.appointments_by_user'      => '0',
             'is_multiple_booking_allowed'   => '0',
             'services.allow_multiple'       => '0',
+            'feedback.enabled'              => '0',
             'webhook.endpoints'             => '[]',
         );
     }

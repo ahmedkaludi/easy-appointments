@@ -113,6 +113,26 @@ if ( ! defined( 'WPINC' ) ) {
 
                         <?php
                         /**
+                         * Row: Ask Customer Feedback
+                         */
+                        ?>
+                        <div class="ea-nsui-row">
+                            <div class="ea-nsui-row-label">
+                                <span class="ea-nsui-row-title">
+                                    <?php esc_html_e('Customer Feedback After Booking', 'easy-appointments'); ?>
+                                    <span class="ea-nsui-tip" data-tooltip="<?php esc_attr_e('When enabled, customers will be asked once per user for a rating and feedback immediately after completing a booking.', 'easy-appointments'); ?>">?</span>
+                                </span>
+                            </div>
+                            <div class="ea-nsui-row-control">
+                                <label class="ea-nsui-switch">
+                                    <input type="checkbox" data-key="feedback.enabled" value="1" <?php checked($ea_get('feedback.enabled', '0'), '1'); ?>>
+                                    <span class="ea-nsui-switch-track"><span class="ea-nsui-switch-thumb"></span></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <?php
+                        /**
                          * Row: Order Services by Sequence
                          */
                         ?>

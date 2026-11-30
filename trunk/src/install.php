@@ -231,6 +231,7 @@ class EAInstallTools
         }
 
         $this->ea_create_customers_table();
+        $this->ea_create_feedback_table();
 
         update_option('easy_app_db_version', $this->easy_app_db_version);
     }
@@ -603,6 +604,38 @@ class EAInstallTools
             dob VARCHAR(50) DEFAULT '',
             address TEXT,
             PRIMARY KEY (id)
+        ) $charset_collate;";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta($sql);
+    }
+
+    /**
+     * Create customer feedback table for post-booking ratings and comments.
+     */
+    function ea_create_feedback_table()
+    {
+        global $wpdb;
+
+        $table_name = $wpdb->prefix . 'ea_feedback';
+        $charset_collate = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE $table_name (
+            id int(11) NOT NULL AUTO_INCREMENT,
+            appointment_id int(11) DEFAULT NULL,
+            user_id int(11) DEFAULT NULL,
+            customer_email varchar(255) DEFAULT NULL,
+            customer_name varchar(255) DEFAULT NULL,
+            service_id int(11) DEFAULT NULL,
+            worker_id int(11) DEFAULT NULL,
+            location_id int(11) DEFAULT NULL,
+            rating tinyint(1) NOT NULL,
+            comment text DEFAULT NULL,
+            created datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            KEY feedback_user (user_id),
+            KEY feedback_email (customer_email),
+            KEY feedback_app (appointment_id)
         ) $charset_collate;";
 
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';

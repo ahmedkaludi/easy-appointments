@@ -588,3 +588,26 @@ body .ea-bootstrap label.error,
     font-weight: 600;
     color: #1e293b;
 }
+
+/* Customer Feedback Card */
+.ea-feedback-card {
+    margin: 18px auto 0;
+    padding: 18px 20px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    text-align: center;
+    box-sizing: border-box;
+    white-space: normal;
+}
+.ea-feedback-title { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: #0f172a; }
+.ea-feedback-subtitle { margin: 0 0 12px; font-size: 13px; color: #64748b; }
+.ea-feedback-stars { display: inline-flex; gap: 6px; margin-bottom: 12px; }
+.ea-feedback-star { background: none; border: none; font-size: 26px; line-height: 1; color: #cbd5e1; cursor: pointer; padding: 2px 4px; }
+.ea-feedback-star:hover, .ea-feedback-star.is-active { color: #f59e0b; }
+.ea-feedback-comment { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 10px; white-space: pre-wrap; }
+.ea-feedback-error { color: #dc2626; font-size: 12.5px; margin-bottom: 8px; }
+.ea-feedback-actions { display: flex; justify-content: center; gap: 10px; }
+.ea-feedback-submit { padding: 8px 16px; background: #2563eb; color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; }
+.ea-feedback-skip { background: transparent; border: none; color: #64748b; cursor: pointer; text-decoration: underline; }
+.ea-feedback-thanks { color: #16a34a; font-weight: 600; font-size: 14px; }

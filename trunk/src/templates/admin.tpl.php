@@ -131,6 +131,19 @@ defined( 'ABSPATH' ) || exit;
                     </div>
                     <div class="form-item">
                         <div class="label-with-tooltip">
+                            <label for="feedback-enabled"><?php esc_html_e('Customer Feedback After Booking', 'easy-appointments'); ?></label>
+                            <span class="tooltip tooltip-right"
+                                  data-tooltip="<?php esc_attr_e('When enabled, customers will be asked once per user for a rating and feedback immediately after completing a booking.', 'easy-appointments'); ?>"></span>
+                        </div>
+                        <div class="field-wrap">
+                            <input class="field" id="feedback-enabled" data-key="feedback.enabled"
+                                   name="feedback.enabled" type="checkbox" <% if
+                            (_.findWhere(settings, {ea_key:'feedback.enabled'}) && _.findWhere(settings, {ea_key:'feedback.enabled'}).ea_value == "1") {
+                            %>checked<% } %>>
+                        </div>
+                    </div>
+                    <div class="form-item">
+                        <div class="label-with-tooltip">
                             <label for="services-order-by-sequence"><?php esc_html_e('Order services by sequence', 'easy-appointments'); ?></label>
                             <span class="tooltip tooltip-right"
                                   data-tooltip="<?php esc_attr_e('When enabled, services in the frontend booking form will be displayed ordered by their custom sequence.', 'easy-appointments'); ?>"></span>
