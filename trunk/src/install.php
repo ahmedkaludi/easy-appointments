@@ -266,16 +266,7 @@ class EAInstallTools
         }
 
         // create custom form fields
-        $default_fields = $this->migrateFormFields();
-
-        $table_name = $this->wpdb->prefix . 'ea_meta_fields';
-
-        foreach ($default_fields as $row) {
-            $this->wpdb->insert(
-                $table_name,
-                $row
-            );
-        }
+        $this->ensure_default_meta_fields(true);
 
         // Set default UI mode to 'new' for fresh installation
         if (get_option('easy_ea_ui_mode') === false) {
@@ -310,6 +301,9 @@ class EAInstallTools
                 add_option('easy_ea_token_migration_cutoff', current_time('mysql', 1));
             }
         }
+
+        // Ensure default personal information fields exist if the table is empty on existing/imported installs.
+        $this->ensure_default_meta_fields();
 
         // if it is already latest version
         if (version_compare($version, $this->easy_app_db_version, '=')) {
@@ -642,6 +636,35 @@ class EAInstallTools
         dbDelta($sql);
     }
 
+
+    /**
+     * Seed default form fields (EMail, Name, Phone, Description) if ea_meta_fields is empty.
+     *
+     * @param bool $force Skip option check (used during fresh install).
+     */
+    public function ensure_default_meta_fields($force = false)
+    {
+        if (!$force && get_option('ea_default_fields_seeded') === '1') {
+            return;
+        }
+
+        $table_name = $this->wpdb->prefix . 'ea_meta_fields';
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        if ($this->wpdb->get_var($this->wpdb->prepare('SHOW TABLES LIKE %s', $table_name)) !== $table_name) {
+            return;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $count = (int) $this->wpdb->get_var("SELECT COUNT(*) FROM {$table_name}");
+        if ($count === 0) {
+            foreach ($this->migrateFormFields() as $row) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+                $this->wpdb->insert($table_name, $row);
+            }
+        }
+
+        update_option('ea_default_fields_seeded', '1', true);
+    }
 
     private function migrateFormFields()
     {

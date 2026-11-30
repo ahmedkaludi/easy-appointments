@@ -4077,6 +4077,7 @@ class EAAjax
         $option_name = 'easy_app_db_version';
 
         delete_option($option_name);
+        delete_option('ea_default_fields_seeded');
         die(esc_html__('Plugin data reset successfully.', 'easy-appointments'));
     }
 
