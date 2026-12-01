@@ -3622,6 +3622,9 @@
             var step2Label = ea_settings['trans.sidebar_step_datetime'] || 'Date & Time';
             var step3Label = ea_settings['trans.sidebar_step_info'] || 'Your Information';
             var collapseLabel = ea_settings['trans.sidebar_collapse'] || 'Collapse menu';
+            var stepWord = ea_settings['trans.step'] || 'Step';
+            var stepWordUpper = stepWord.toUpperCase();
+            var ofWord = ea_settings['trans.of'] || 'of';
             var continueText = ea_settings['trans.continue'] || 'Continue';
             var backText = ea_settings['trans.wizard_back'] || 'Back';
 
@@ -3640,7 +3643,7 @@
                             '<div class="ea-sidebar-tab-item is-current" data-step="1">' +
                                 '<div class="ea-sidebar-tab-icon">' + iconPackage + '</div>' +
                                 '<div class="ea-sidebar-tab-info">' +
-                                    '<span class="ea-sidebar-tab-num">STEP 1</span>' +
+                                    '<span class="ea-sidebar-tab-num">' + stepWordUpper + ' 1</span>' +
                                     '<span class="ea-sidebar-tab-title">' + step1Label + '</span>' +
                                 '</div>' +
                                 '<div class="ea-sidebar-tab-status">' +
@@ -3650,7 +3653,7 @@
                             '<div class="ea-sidebar-tab-item" data-step="2">' +
                                 '<div class="ea-sidebar-tab-icon">' + iconCalendar + '</div>' +
                                 '<div class="ea-sidebar-tab-info">' +
-                                    '<span class="ea-sidebar-tab-num">STEP 2</span>' +
+                                    '<span class="ea-sidebar-tab-num">' + stepWordUpper + ' 2</span>' +
                                     '<span class="ea-sidebar-tab-title">' + step2Label + '</span>' +
                                 '</div>' +
                                 '<div class="ea-sidebar-tab-status">' +
@@ -3660,7 +3663,7 @@
                             '<div class="ea-sidebar-tab-item" data-step="3">' +
                                 '<div class="ea-sidebar-tab-icon">' + iconUser + '</div>' +
                                 '<div class="ea-sidebar-tab-info">' +
-                                    '<span class="ea-sidebar-tab-num">STEP 3</span>' +
+                                    '<span class="ea-sidebar-tab-num">' + stepWordUpper + ' 3</span>' +
                                     '<span class="ea-sidebar-tab-title">' + step3Label + '</span>' +
                                 '</div>' +
                                 '<div class="ea-sidebar-tab-status">' +
@@ -3679,7 +3682,7 @@
                         '<div class="ea-sidebar-header">' +
                             '<div class="ea-sidebar-header-left">' +
                                 '<h3 class="ea-sidebar-header-title">' + step1Label + '</h3>' +
-                                '<span class="ea-sidebar-header-subtitle">Step 1 of 3</span>' +
+                                '<span class="ea-sidebar-header-subtitle">' + stepWord + ' 1 ' + ofWord + ' 3</span>' +
                             '</div>' +
                         '</div>' +
                         '<div class="ea-sidebar-panes"></div>' +
@@ -3895,7 +3898,7 @@
             };
 
             $bootstrap.find('.ea-sidebar-header-title').text(headerTitles[targetStep] || '');
-            $bootstrap.find('.ea-sidebar-header-subtitle').text('Step ' + targetStep + ' of 3');
+            $bootstrap.find('.ea-sidebar-header-subtitle').text((ea_settings['trans.step'] || 'Step') + ' ' + targetStep + ' ' + (ea_settings['trans.of'] || 'of') + ' 3');
 
             // Update Sidebar Tabs
             var $tabs = $bootstrap.find('.ea-sidebar-tab-item');

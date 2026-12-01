@@ -129,7 +129,7 @@ if (!defined('WPINC')) {
                align-items: center; justify-content: center;">
         <div class="ea-loader" style="display: flex; flex-direction: column; align-items: center;">
             <img src="<?php echo esc_url(plugins_url('src/assets/img/loader.svg', dirname(dirname(__FILE__)))); ?>"
-                alt="Loading..." style="width: 60px; height: 60px; margin-bottom: 10px;">
+                alt="<?php esc_attr_e('Loading...', 'easy-appointments'); ?>" style="width: 60px; height: 60px; margin-bottom: 10px;">
             <div style="color: #333; font-size: 16px;"><?php esc_html_e('Loading Employees...', 'easy-appointments'); ?></div>
         </div>
     </div>

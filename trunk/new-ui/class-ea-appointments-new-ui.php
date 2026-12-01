@@ -262,6 +262,8 @@ class EA_Appointments_New_UI
                 'questionMark'           => esc_html__('?', 'easy-appointments'),
                 'cancelAppointmentBtn'   => esc_html__('Cancel Appointment', 'easy-appointments'),
                 'deleteAppointment'      => esc_html__('Delete Appointment', 'easy-appointments'),
+                'statusUpdatedSuccess'   => esc_html__('Status updated successfully!', 'easy-appointments'),
+                'statusUpdateFailed'     => esc_html__('Failed to update status.', 'easy-appointments'),
             ),
         );
     }

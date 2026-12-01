@@ -181,8 +181,8 @@ defined( 'ABSPATH' ) || exit;
            display: flex; align-items: center; justify-content: center;">
     <div class="ea-loader" style="display: flex; flex-direction: column; align-items: center;">
         <img src="<?php echo esc_url(plugins_url('assets/img/loader.svg', dirname(__FILE__))); ?>"
-            alt="Loading..." style="width: 60px; height: 60px; margin-bottom: 10px;">
-        <div style="color: #333; font-size: 16px;">Loading Customers</div>
+            alt="<?php esc_attr_e('Loading...', 'easy-appointments'); ?>" style="width: 60px; height: 60px; margin-bottom: 10px;">
+        <div style="color: #333; font-size: 16px;"><?php esc_html_e('Loading Customers', 'easy-appointments'); ?></div>
     </div>
 </div>
 
@@ -306,7 +306,7 @@ defined( 'ABSPATH' ) || exit;
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
             echo wp_create_nonce('ea_customer_delete'); ?>";
 
-            if (!confirm('⚠️ This will delete ALL customers. Are you sure?')) {
+            if (!confirm('<?php echo esc_js(__('This will delete ALL customers. Are you sure?', 'easy-appointments')); ?>')) {
                 return;
             }
 
@@ -315,10 +315,10 @@ defined( 'ABSPATH' ) || exit;
                 ea_nonce: ea_customer_delete_nonce
             }, function(res) {
                 if (res.success) {
-                    alert('All customers deleted');
+                    alert('<?php echo esc_js(__('All customers deleted.', 'easy-appointments')); ?>');
                     location.reload();
                 } else {
-                    alert(res.data?.message || 'Error deleting customers');
+                    alert(res.data?.message || '<?php echo esc_js(__('Error deleting customers', 'easy-appointments')); ?>');
                 }
             });
         });
@@ -338,10 +338,10 @@ defined( 'ABSPATH' ) || exit;
                         '<td><a href="#" class="customer-detail" data-id="' + c.id + '">' + c.name + '</a></td>' +
                         '<td><a href="#" class="customer-detail" data-id="' + c.id + '">' + c.email + '</a></td>' +
                         '<td>' + c.mobile + '</td>' +
-                        '<td><div class="ea_action-buttons"><i data-id="' + c.id + '" class="customer-detail fa fa-eye ea_edit-btn" title="Edit"></i> <i data-id="' + c.id + '" class="fa fa-trash ea_delete-btn" title="Delete"></i></div></td>' +
+                        '<td><div class="ea_action-buttons"><i data-id="' + c.id + '" class="customer-detail fa fa-eye ea_edit-btn" title="<?php echo esc_attr__('Edit', 'easy-appointments'); ?>"></i> <i data-id="' + c.id + '" class="fa fa-trash ea_delete-btn" title="<?php echo esc_attr__('Delete', 'easy-appointments'); ?>"></i></div></td>' +
                         '</tr>';
                 });
-                jQuery('#customer-table-body').html((rows.length) ? rows : '<tr><td colspan="5">No results.</td></tr>');
+                jQuery('#customer-table-body').html((rows.length) ? rows : '<tr><td colspan="5"><?php echo esc_js(__('No results.', 'easy-appointments')); ?></td></tr>');
                 var pag = '';
                 for (var i = 1; i <= res.total_pages; i++) {
                     pag += '<button class="button page-btn" data-page="' + i + '" ' + (i === res.paged ? 'disabled' : '') + '>' + i + '</button> ';
@@ -407,7 +407,7 @@ defined( 'ABSPATH' ) || exit;
                         '<form id="ea-customer-info-form">' +
                         '<div class="ea-info-grid">' +
 
-                        '<div><strong>Name:</strong></div>' +
+                        '<div><strong><?php echo esc_js(__('Name:', 'easy-appointments')); ?></strong></div>' +
                         '<div>' +
                         '<span class="ea-info-text">' + c.name + '</span>' +
                         '<input type="hidden" name="ea_nonce" value="' + eaNonce + '">' +
@@ -415,19 +415,19 @@ defined( 'ABSPATH' ) || exit;
                         '<input type="text" name="name" value="' + c.name + '" class="ea-info-input" style="display:none; width:100%;" required />' +
                         '</div>' +
 
-                        '<div><strong>Email:</strong></div>' +
+                        '<div><strong><?php echo esc_js(__('Email:', 'easy-appointments')); ?></strong></div>' +
                         '<div>' +
                         '<span class="ea-info-text">' + c.email + '</span>' +
                         '<input type="email" name="email" value="' + c.email + '" class="ea-info-input" style="display:none; width:100%;" required />' +
                         '</div>' +
 
-                        '<div><strong>Mobile:</strong></div>' +
+                        '<div><strong><?php echo esc_js(__('Mobile:', 'easy-appointments')); ?></strong></div>' +
                         '<div>' +
                         '<span class="ea-info-text">' + c.mobile + '</span>' +
                         '<input type="text" name="mobile" value="' + c.mobile + '" class="ea-info-input" style="display:none; width:100%;" required />' +
                         '</div>' +
 
-                        '<div><strong>Address:</strong></div>' +
+                        '<div><strong><?php echo esc_js(__('Address:', 'easy-appointments')); ?></strong></div>' +
                         '<div>' +
                         '<span class="ea-info-text">' + (c.address || 'N/A') + '</span>' +
                         '<textarea name="address" class="ea-info-input" style="display:none; width:100%;" rows="2">' + (c.address || '') + '</textarea>' +
@@ -457,7 +457,7 @@ defined( 'ABSPATH' ) || exit;
                             '</tr>';
                     }).join('');
 
-                    my_modal.find('#ea-customer-appointments').html(appRows || '<tr><td colspan="8">No appointments found.</td></tr>');
+                    my_modal.find('#ea-customer-appointments').html(appRows || '<tr><td colspan="8"><?php echo esc_js(__('No appointments found.', 'easy-appointments')); ?></td></tr>');
                     jQuery('#ea-customer-modal').css('right', '0');
                 }
                 hideScreenLoader();
@@ -470,7 +470,7 @@ defined( 'ABSPATH' ) || exit;
             e.preventDefault();
             const custId = jQuery(this).data('id');
             currentCustomerId = custId;
-            jQuery('#ea-customer-modal-title').text('Customer Detail');
+            jQuery('#ea-customer-modal-title').text('<?php echo esc_js(__('Customer Detail', 'easy-appointments')); ?>');
             var my_modal = jQuery('#ea-customer-modal');
             my_modal.find('.edit-btn').show();
             my_modal.find('#ea-cancel-edit').show();
@@ -528,7 +528,7 @@ defined( 'ABSPATH' ) || exit;
             e.preventDefault();
 
             // Set modal title
-            jQuery('#ea-customer-modal-title').text('Add Customer');
+            jQuery('#ea-customer-modal-title').text('<?php echo esc_js(__('Add Customer', 'easy-appointments')); ?>');
             var my_modal = jQuery('#ea-customer-modal');
             my_modal.find('.edit-btn').hide();
             my_modal.find('#ea-cancel-edit').hide();
@@ -600,7 +600,7 @@ defined( 'ABSPATH' ) || exit;
             e.preventDefault();
 
             const custId = jQuery(this).data('id');
-            if (!confirm('Are you sure you want to delete this customer?')) {
+            if (!confirm('<?php echo esc_js(__('Are you sure you want to delete this customer?', 'easy-appointments')); ?>')) {
                 return;
             }
 
@@ -618,9 +618,9 @@ defined( 'ABSPATH' ) || exit;
 
                 if (res.success) {
                     fetchCustomers();
-                    alert('Customer deleted successfully.');
+                    alert('<?php echo esc_js(__('Customer deleted successfully.', 'easy-appointments')); ?>');
                 } else {
-                    alert(res.data.message || 'Failed to delete customer.');
+                    alert(res.data.message || '<?php echo esc_js(__('Failed to delete customer.', 'easy-appointments')); ?>');
                 }
             });
         });

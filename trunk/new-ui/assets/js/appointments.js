@@ -861,18 +861,18 @@
             }).done(function (res) {
                 hideScreenLoader();
                 if (res && res.success) {
-                    showNotice(res.data && res.data.message ? res.data.message : 'Status updated successfully!');
+                    showNotice(res.data && res.data.message ? res.data.message : (i18n.statusUpdatedSuccess || 'Status updated successfully!'));
                     var app = findById(appointments, id);
                     if (app) {
                         app.status = newStatus;
                     }
                     renderRows();
                 } else {
-                    showNotice(res && res.data && res.data.message ? res.data.message : 'Failed to update status.');
+                    showNotice(res && res.data && res.data.message ? res.data.message : (i18n.statusUpdateFailed || 'Failed to update status.'));
                 }
             }).fail(function () {
                 hideScreenLoader();
-                showNotice('Failed to update status.');
+                showNotice(i18n.statusUpdateFailed || 'Failed to update status.');
             });
         }
 

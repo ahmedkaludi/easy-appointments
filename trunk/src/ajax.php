@@ -1609,7 +1609,7 @@ class EAAjax
                 : $res_start;
 
             if ($this->is_slot_in_vacation($res_worker, $res_date, $res_start, $s_end)) {
-                $this->send_err_json_result('{"err":true,"message":"This time slot is not available because the employee is on vacation."}');
+                $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('This time slot is not available because the employee is on vacation.', 'easy-appointments'))));
             }
         }
 
@@ -1712,7 +1712,7 @@ class EAAjax
             }
 
             if (empty($success_ids) || !$first_response) {
-                $this->send_err_json_result('{"err":true,"message":"Selected slots are no longer available"}');
+                $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Selected slots are no longer available', 'easy-appointments'))));
             }
 
             $first_response->_hash = wp_hash($first_response->id);
@@ -1735,7 +1735,7 @@ class EAAjax
             }
 
             if ($end_ts <= $start_ts) {
-                $this->send_err_json_result('{"err":true,"message":"Invalid range"}');
+                $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Invalid range', 'easy-appointments'))));
             }
 
             // create map
@@ -1748,7 +1748,7 @@ class EAAjax
             for ($ts = $start_ts; $ts < $end_ts; $ts += $slot_step * 60) {
                 $t = gmdate('H:i', $ts);
                 if (!isset($open_map[$t]) || $open_map[$t] <= 0) {
-                    $this->send_err_json_result('{"err":true,"message":"Selected range not available"}');
+                    $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Selected range not available', 'easy-appointments'))));
                 }
             }
 
@@ -1777,7 +1777,7 @@ class EAAjax
             }
 
             if (!$is_free) {
-                $this->send_err_json_result('{"err":true,"message":"Slot is taken"}');
+                $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Slot is taken', 'easy-appointments'))));
             }
 
             $service = $this->models->get_row('ea_services', $data['service']);
@@ -1862,7 +1862,7 @@ class EAAjax
         }
 
         if (!$is_free) {
-            $this->send_err_json_result('{"err":true,"message":"Slot is taken"}');
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Slot is taken', 'easy-appointments'))));
         }
 
         $base['status']  = 'reservation';
@@ -1887,7 +1887,7 @@ class EAAjax
             $svc = $this->models->get_row('ea_services', $sid);
             if (!$svc || (int) $svc->duration <= 0) {
                 $this->rollback_reservations($created_rows);
-                $this->send_err_json_result('{"err":true,"message":"Invalid service"}');
+                $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Invalid service', 'easy-appointments'))));
             }
 
             $seg_start  = gmdate('H:i', $cursor_ts);
@@ -1905,7 +1905,7 @@ class EAAjax
             $res = $this->models->replace($table, $seg_data, true);
             if ($res === false || empty($res->id)) {
                 $this->rollback_reservations($created_rows);
-                $this->send_err_json_result('{"err":true,"message":"DB error"}');
+                $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('DB error', 'easy-appointments'))));
             }
 
             $created_rows[] = $res;
@@ -2131,13 +2131,13 @@ class EAAjax
 
         $app_id = !empty($data['id']) ? absint($data['id']) : 0;
         if (empty($app_id)) {
-            $this->send_err_json_result('{"err":true,"message":"Invalid appointment ID"}');
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Invalid appointment ID', 'easy-appointments'))));
         }
 
         $appointment = $this->models->get_row('ea_appointments', $app_id, ARRAY_A);
 
         if (empty($appointment) || empty($appointment['id'])) {
-            $this->send_err_json_result('{"err":true,"message":"Appointment not found"}');
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Appointment not found', 'easy-appointments'))));
         }
 
         if (isset($appointment['status']) && $appointment['status'] !== 'reservation') {
@@ -2146,7 +2146,7 @@ class EAAjax
                 $response->message = 'Ok';
                 $this->send_ok_json_result($response);
             }
-            $this->send_err_json_result('{"err":true,"message":"Invalid appointment status"}');
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Invalid appointment status', 'easy-appointments'))));
         }
 
         // check IP
@@ -2473,7 +2473,7 @@ class EAAjax
         $this->validate_nonce();
 
         if ($this->options->get_option_value('feedback.enabled', '0') !== '1') {
-            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => 'Customer feedback is disabled')));
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Customer feedback is disabled', 'easy-appointments'))));
         }
 
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce already validated above
@@ -2491,16 +2491,16 @@ class EAAjax
 
         $expected_token = wp_hash('ea_feedback_' . $app_id . '|' . $fb_email . '|' . $fb_name);
         if ($app_id <= 0 || empty($token) || !hash_equals($expected_token, $token)) {
-            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => 'Invalid feedback token')));
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Invalid feedback token', 'easy-appointments'))));
         }
 
         if ($rating < 1 || $rating > 5) {
-            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => 'Rating must be between 1 and 5')));
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Rating must be between 1 and 5', 'easy-appointments'))));
         }
 
         $appointment = $this->models->get_row('ea_appointments', $app_id, ARRAY_A);
         if (empty($appointment) || in_array($appointment['status'], array('reservation', 'abandoned'), true)) {
-            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => 'Appointment not eligible for feedback')));
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Appointment not eligible for feedback', 'easy-appointments'))));
         }
 
         $cust_info = $this->extract_appointment_customer_info($app_id, array('email' => $fb_email, 'name' => $fb_name));
@@ -2534,7 +2534,7 @@ class EAAjax
         );
 
         if ($inserted === false) {
-            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => 'Failed to save feedback')));
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Failed to save feedback', 'easy-appointments'))));
         }
 
         $resp = new stdClass();

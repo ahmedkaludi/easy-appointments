@@ -333,6 +333,9 @@ class Easy_EA_Frontend
         $settings['trans.sidebar_step_datetime'] = __('Date & Time', 'easy-appointments');
         $settings['trans.sidebar_step_info'] = __('Your Information', 'easy-appointments');
         $settings['trans.sidebar_collapse'] = __('Collapse menu', 'easy-appointments');
+        $settings['trans.sidebar_expand'] = __('Expand menu', 'easy-appointments');
+        $settings['trans.step'] = __('Step', 'easy-appointments');
+        $settings['trans.of'] = __('of', 'easy-appointments');
         $settings['trans.continue'] = __('Continue', 'easy-appointments');
         $settings['trans.book-again'] = easy_ea_helper_polylang_trans($this->options->get_option_value('trans.book-again', __('Book New Appointment', 'easy-appointments')));
         $settings['trans.add-to-calendar'] = easy_ea_helper_polylang_trans($this->options->get_option_value('trans.add-to-calendar', __('Add to Google Calendar', 'easy-appointments')));
@@ -1027,6 +1030,9 @@ class Easy_EA_Frontend
         $settings['trans.sidebar_step_datetime'] = __('Date & Time', 'easy-appointments');
         $settings['trans.sidebar_step_info'] = __('Your Information', 'easy-appointments');
         $settings['trans.sidebar_collapse'] = __('Collapse menu', 'easy-appointments');
+        $settings['trans.sidebar_expand'] = __('Expand menu', 'easy-appointments');
+        $settings['trans.step'] = __('Step', 'easy-appointments');
+        $settings['trans.of'] = __('of', 'easy-appointments');
         $settings['trans.continue'] = __('Continue', 'easy-appointments');
         $settings['trans.book-again'] = easy_ea_helper_polylang_trans($this->options->get_option_value('trans.book-again', __('Book New Appointment', 'easy-appointments')));
         $settings['trans.add-to-calendar'] = easy_ea_helper_polylang_trans($this->options->get_option_value('trans.add-to-calendar', __('Add to Google Calendar', 'easy-appointments')));
