@@ -1060,15 +1060,18 @@
                     $editor.find('.ea-nsui-fe-default').val(field.default_value);
                     $editor.find('.ea-nsui-fe-default-phone').val(field.default_value);
                     $editor.find('.ea-nsui-fe-mask').val(field.default_value);
+                    $editor.find('.ea-nsui-fe-file-types').val(field.mixed);
+                    $editor.find('.ea-nsui-fe-file-max-size').val(field.default_value);
                     $editor.find('.ea-nsui-fe-required').prop('checked', field.required === '1');
                     $editor.find('.ea-nsui-fe-visible').val(field.visible);
 
                     // Toggle type-specific rows.
                     var type = field.type;
-                    $editor.find('.ea-nsui-fe-only-simple').toggle(type !== 'PHONE' && type !== 'SELECT' && type !== 'MASKED');
+                    $editor.find('.ea-nsui-fe-only-simple').toggle(type !== 'PHONE' && type !== 'SELECT' && type !== 'MASKED' && type !== 'FILE');
                     $editor.find('.ea-nsui-fe-only-phone').toggle(type === 'PHONE');
                     $editor.find('.ea-nsui-fe-only-masked').toggle(type === 'MASKED');
                     $editor.find('.ea-nsui-fe-only-select').toggle(type === 'SELECT');
+                    $editor.find('.ea-nsui-fe-only-file').toggle(type === 'FILE');
 
                     if (type === 'SELECT') {
                         var $options = $editor.find('.ea-nsui-options-list');
@@ -1172,6 +1175,8 @@
                         defaultValue = $editor.find('.ea-nsui-fe-default-phone').val();
                     } else if (type === 'MASKED') {
                         defaultValue = $editor.find('.ea-nsui-fe-mask').val();
+                    } else if (type === 'FILE') {
+                        defaultValue = $.trim($editor.find('.ea-nsui-fe-file-max-size').val());
                     } else if (type !== 'SELECT') {
                         defaultValue = $editor.find('.ea-nsui-fe-default').val();
                     }
@@ -1184,6 +1189,8 @@
                             opts.push($(this).data('value'));
                         });
                         mixed = opts.join(',');
+                    } else if (type === 'FILE') {
+                        mixed = $.trim($editor.find('.ea-nsui-fe-file-types').val());
                     } else {
                         mixed = $editor.find('.ea-nsui-fe-mixed').val();
                     }

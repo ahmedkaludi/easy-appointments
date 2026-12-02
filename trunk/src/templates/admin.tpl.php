@@ -1241,6 +1241,7 @@ defined( 'ABSPATH' ) || exit;
                                 <option value="TEXTAREA"><?php esc_html_e('Textarea', 'easy-appointments'); ?></option>
                                 <option value="PHONE"><?php esc_html_e('Phone', 'easy-appointments'); ?></option>
                                 <option value="EMAIL"><?php esc_html_e('Email', 'easy-appointments'); ?></option>
+                                <option value="FILE"><?php esc_html_e('File', 'easy-appointments'); ?></option>
                             </select>
                         </div>
                         <button class="button button-primary btn-add-field button-field"><?php esc_html_e('Add', 'easy-appointments'); ?></button>
@@ -1675,18 +1676,31 @@ defined( 'ABSPATH' ) || exit;
         <label>Label</label><input type="text" class="field-label" name="field-label" value="<%- item.label %>">
     </p>
 
-    <% if (item.type !== "PHONE" && item.type !== "SELECT" && item.type !== "MASKED") { %>
+    <% if (item.type !== "PHONE" && item.type !== "SELECT" && item.type !== "MASKED" && item.type !== "FILE") { %>
     <p>
         <label>Placeholder</label><input type="text" class="field-mixed" name="field-mixed" value="<%- item.mixed %>">
     </p>
     <% } %>
 
-    <% if (item.type !== "PHONE" && item.type !== "SELECT" && item.type !== "MASKED") { %>
+    <% if (item.type !== "PHONE" && item.type !== "SELECT" && item.type !== "MASKED" && item.type !== "FILE") { %>
     <p>
         <label>Default value</label><input type="text" class="field-default_value" name="field-default_value" value="<%- item.default_value %>">
         <small>You can put values from logged in user (list of keys: <?php
                                                                         // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
                                                                         echo EasyEAUserFieldMapper::all_field_keys(); ?>)</small>
+    </p>
+    <% } %>
+
+    <% if (item.type === "FILE") { %>
+    <p>
+        <label><?php esc_html_e('Allowed file extensions', 'easy-appointments'); ?></label>
+        <input type="text" class="field-mixed" name="field-mixed" value="<%- item.mixed %>" placeholder="pdf,jpg,jpeg,png,doc,docx">
+        <small><?php esc_html_e('Comma-separated extensions. Leave blank for default (pdf, jpg, jpeg, png, doc, docx).', 'easy-appointments'); ?></small>
+    </p>
+    <p>
+        <label><?php esc_html_e('Max file size (MB)', 'easy-appointments'); ?></label>
+        <input type="number" min="1" max="50" step="1" class="field-default_value" name="field-default_value" value="<%- item.default_value %>" placeholder="5">
+        <small><?php esc_html_e('Maximum upload size in MB (default: 5 MB).', 'easy-appointments'); ?></small>
     </p>
     <% } %>
 

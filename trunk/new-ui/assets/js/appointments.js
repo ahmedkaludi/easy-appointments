@@ -510,6 +510,9 @@
 
                 if (field.type === 'TEXTAREA') {
                     descriptionFields += '<strong>' + escapeHtml(value) + '</strong><br>';
+                } else if (field.type === 'FILE' && /^https?:\/\//i.test(value)) {
+                    var fileName = value.split('/').pop().split('?')[0] || value;
+                    customerFields += '<strong><a href="' + escapeHtml(value) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(fileName) + '</a></strong><br>';
                 } else {
                     customerFields += '<strong>' + escapeHtml(value) + '</strong><br>';
                 }
@@ -931,6 +934,17 @@
                     });
 
                     html += '</select></div>';
+                } else if (field.type === 'FILE') {
+                    var fileLinkHtml = '';
+                    if (value && /^https?:\/\//i.test(value)) {
+                        var drawerFileName = value.split('/').pop().split('?')[0] || value;
+                        fileLinkHtml = '<div style="margin-top:4px;font-size:12px;"><a href="' + escapeHtml(value) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(drawerFileName) + '</a></div>';
+                    }
+                    html += '<div class="ea-naui-field">' +
+                        '<label>' + escapeHtml(field.label) + '</label>' +
+                        '<input type="text" data-prop="' + escapeHtml(field.slug) + '" value="' + escapeHtml(value) + '">' +
+                        fileLinkHtml +
+                        '</div>';
                 } else {
                     html += '<div class="ea-naui-field">' +
                         '<label>' + escapeHtml(field.label) + '</label>' +

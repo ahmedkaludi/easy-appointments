@@ -154,7 +154,9 @@ defined( 'ABSPATH' ) || exit;
 	</td>
 	<td colspan="2">
 		<% _.each(cache.MetaFields, function(item,key,list) { %>
-			<% if (row[item.slug] !== "undefined" && item.type !== 'TEXTAREA') { %>
+			<% if (typeof row[item.slug] !== "undefined" && row[item.slug] !== "" && item.type === 'FILE' && /^https?:\/\//i.test(row[item.slug])) { %>
+			<strong><a href="<%- row[item.slug] %>" target="_blank" rel="noopener noreferrer"><%- String(row[item.slug]).split('/').pop().split('?')[0] %></a></strong><br>
+			<% } else if (row[item.slug] !== "undefined" && item.type !== 'TEXTAREA') { %>
 			<strong><%- row[item.slug] %></strong><br>
 			<% } %>
 		<% });%>
@@ -238,7 +240,7 @@ defined( 'ABSPATH' ) || exit;
 						<input type="text" data-prop="<%- item.slug %>" placeholder="<%- item.label %>" value="<% if (typeof row[item.slug] !== "undefined") { %><%- row[item.slug] %><% } %>"><br>
                         <% } else if(item.type === 'PHONE') { %>
                         <input type="text" data-prop="<%- item.slug %>" placeholder="<%- item.label %>" value="<% if (typeof row[item.slug] !== "undefined") { %><%- row[item.slug] %><% } %>"><br>
-                        <% } else if(item.type === 'EMAIL') { %>
+                        <% } else if(item.type === 'EMAIL' || item.type === 'FILE') { %>
                         <input type="text" data-prop="<%- item.slug %>" placeholder="<%- item.label %>" value="<% if (typeof row[item.slug] !== "undefined") { %><%- row[item.slug] %><% } %>"><br>
                         <% } else if(item.type === 'SELECT') { %>
 							<select data-prop="<%- item.slug %>">

@@ -2206,12 +2206,12 @@
 
             // place values inside form fields
             Object.keys(options).forEach(function (key) {
-                $form.find('[name="' + key + '"]').val(options[key]);
+                $form.find('[name="' + key + '"]').not('[type="file"], .ea-file-value').val(options[key]);
             });
 
             // place values inside form fields
             Object.keys(params).forEach(function (key) {
-                $form.find('[name="' + key + '"]').val(params[key]);
+                $form.find('[name="' + key + '"]').not('[type="file"], .ea-file-value').val(params[key]);
             });
         },
 
@@ -2250,6 +2250,11 @@
             }
 
             var form = this.$element.find('form');
+
+            if (this.$element.find('.ea-file-upload-wrap.is-uploading').length > 0) {
+                alert(ea_settings['trans.file-wait-upload'] || 'Please wait for file upload to finish.');
+                return;
+            }
 
             if (!form.valid()) {
                 return;

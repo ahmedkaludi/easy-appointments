@@ -112,6 +112,9 @@ class EAAjax
         add_action('wp_ajax_ea_submit_feedback', array($this, 'ajax_submit_feedback'));
         add_action('wp_ajax_nopriv_ea_submit_feedback', array($this, 'ajax_submit_feedback'));
 
+        add_action('wp_ajax_ea_upload_custom_file', array($this, 'ajax_upload_custom_file'));
+        add_action('wp_ajax_nopriv_ea_upload_custom_file', array($this, 'ajax_upload_custom_file'));
+
         // end frontend
         add_action('easy_ea_new_app', array($this, 'add_customer_data'), 1000);
 
@@ -2190,37 +2193,7 @@ class EAAjax
                 $response = $this->models->replace($table, $appointment, true);
 
                 $meta = $this->models->get_all_rows('ea_meta_fields');
-
-                foreach ($meta as $f) {
-                    $fields = array();
-                    $fields['app_id'] = $appointment['id'];
-                    $fields['field_id'] = $f->id;
-
-                    if (array_key_exists($f->slug, $data)) {
-                        // remove slashes and convert special chars
-                        $value = isset($data[$f->slug]) ? wp_unslash($data[$f->slug]) : '';
-                        if ($f->type === 'TEXTAREA') {
-                            $fields['value'] = sanitize_textarea_field($value);
-                        } else {
-                            $fields['value'] = sanitize_text_field($value);
-                        }
-                    } else if (array_key_exists(str_replace('-', '_', $f->slug), $data)) {
-                        // FIX for issue with pay_pal field that have _ in data but real slug has -
-                        // remove slashes and convert special chars
-                        $key = str_replace('-', '_', $f->slug);
-                        $value = wp_unslash($data[$key]);
-
-                        if ($f->type === 'TEXTAREA') {
-                            $fields['value'] = sanitize_textarea_field($value);
-                        } else {
-                            $fields['value'] = sanitize_text_field($value);
-                        }
-                    } else {
-                        $fields['value'] = '';
-                    }
-
-                    $response = $response && $this->models->replace('ea_fields', $fields, true, true);
-                }
+                $response = $this->save_appointment_meta_fields($appointment['id'], $data, $meta, $response);
                 $updated_appointments[] = $appointment;
                 // trigger new appointment
                 do_action('easy_ea_new_app', $appointment['id'], $appointment, true);
@@ -2247,37 +2220,7 @@ class EAAjax
             $response = $this->models->replace($table, $appointment, true);
 
             $meta = $this->models->get_all_rows('ea_meta_fields');
-
-            foreach ($meta as $f) {
-                $fields = array();
-                $fields['app_id'] = $appointment['id'];
-                $fields['field_id'] = $f->id;
-
-                if (array_key_exists($f->slug, $data)) {
-                    // remove slashes and convert special chars
-                    $value = isset($data[$f->slug]) ? wp_unslash($data[$f->slug]) : '';
-                    if ($f->type === 'TEXTAREA') {
-                        $fields['value'] = sanitize_textarea_field($value);
-                    } else {
-                        $fields['value'] = sanitize_text_field($value);
-                    }
-                } else if (array_key_exists(str_replace('-', '_', $f->slug), $data)) {
-                    // FIX for issue with pay_pal field that have _ in data but real slug has -
-                    // remove slashes and convert special chars
-                    $key = str_replace('-', '_', $f->slug);
-                    $value = wp_unslash($data[$key]);
-
-                    if ($f->type === 'TEXTAREA') {
-                        $fields['value'] = sanitize_textarea_field($value);
-                    } else {
-                        $fields['value'] = sanitize_text_field($value);
-                    }
-                } else {
-                    $fields['value'] = '';
-                }
-
-                $response = $response && $this->models->replace('ea_fields', $fields, true, true);
-            }
+            $response = $this->save_appointment_meta_fields($appointment['id'], $data, $meta, $response);
 
             if ($response == false) {
                 $this->send_err_json_result('{"err":true}');
@@ -4301,6 +4244,267 @@ class EAAjax
                 $table_name,
                 $row
             );
+        }
+    }
+
+    public function ajax_upload_custom_file()
+    {
+        $this->validate_nonce();
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- validated by validate_nonce()
+        $field_id = isset($_POST['field_id']) ? absint(wp_unslash($_POST['field_id'])) : 0;
+        if (empty($field_id)) {
+            wp_send_json_error(array('message' => esc_html__('Invalid file field.', 'easy-appointments')), 400);
+        }
+
+        $field = $this->models->get_row('ea_meta_fields', $field_id);
+        if (empty($field) || empty($field->type) || $field->type !== 'FILE' || (string) $field->visible === '0') {
+            wp_send_json_error(array('message' => esc_html__('File field not found or disabled.', 'easy-appointments')), 400);
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- validated by validate_nonce()
+        if (empty($_FILES['file']) || !is_array($_FILES['file']) || !isset($_FILES['file']['error'])) {
+            wp_send_json_error(array('message' => esc_html__('No file was uploaded.', 'easy-appointments')), 400);
+        }
+
+        $file = $_FILES['file'];
+        $upload_error = (int) $file['error'];
+        if ($upload_error !== UPLOAD_ERR_OK) {
+            if ($upload_error === UPLOAD_ERR_INI_SIZE || $upload_error === UPLOAD_ERR_FORM_SIZE) {
+                wp_send_json_error(array('message' => esc_html__('File exceeds the maximum allowed upload size.', 'easy-appointments')), 400);
+            }
+            wp_send_json_error(array('message' => esc_html__('File upload failed. Please try again.', 'easy-appointments')), 400);
+        }
+
+        $allowed_mimes = $this->get_allowed_file_mimes($field->mixed);
+        if (empty($allowed_mimes)) {
+            wp_send_json_error(array('message' => esc_html__('File type is not allowed.', 'easy-appointments')), 400);
+        }
+
+        $max_mb = !empty($field->default_value) ? absint($field->default_value) : 5;
+        if ($max_mb < 1) {
+            $max_mb = 5;
+        }
+        $max_mb = min($max_mb, 50);
+        $max_bytes = min($max_mb * 1024 * 1024, wp_max_upload_size());
+        if (!isset($file['size']) || (int) $file['size'] <= 0 || (int) $file['size'] > $max_bytes) {
+            wp_send_json_error(
+                array(
+                    'message' => sprintf(
+                        /* translators: %d: max size in MB */
+                        esc_html__('File is too large. Maximum allowed size is %d MB.', 'easy-appointments'),
+                        $max_mb
+                    ),
+                ),
+                400
+            );
+        }
+
+        $original_name = isset($file['name']) ? sanitize_file_name(wp_unslash($file['name'])) : '';
+        if ($original_name === '' || empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+            wp_send_json_error(array('message' => esc_html__('Invalid uploaded file.', 'easy-appointments')), 400);
+        }
+
+        $checked = wp_check_filetype_and_ext($file['tmp_name'], $original_name, $allowed_mimes);
+        if (empty($checked['ext']) || empty($checked['type'])) {
+            wp_send_json_error(array('message' => esc_html__('File type is not allowed.', 'easy-appointments')), 400);
+        }
+
+        if (!function_exists('wp_handle_upload')) {
+            require_once ABSPATH . 'wp-admin/includes/file.php';
+        }
+
+        $file['name'] = $original_name;
+
+        $upload_dir_filter = array($this, 'filter_ea_upload_dir');
+        add_filter('upload_dir', $upload_dir_filter);
+        try {
+            $upload_dir = wp_upload_dir();
+            if (!empty($upload_dir['basedir'])) {
+                $this->ensure_upload_dir_security(trailingslashit($upload_dir['basedir']) . 'easy-appointments');
+            }
+
+            $uploaded = wp_handle_upload(
+                $file,
+                array(
+                    'test_form' => false,
+                    'mimes'     => $allowed_mimes,
+                )
+            );
+        } finally {
+            remove_filter('upload_dir', $upload_dir_filter);
+        }
+
+        if (isset($uploaded['error'])) {
+            wp_send_json_error(array('message' => esc_html($uploaded['error'])), 400);
+        }
+
+        wp_send_json_success(
+            array(
+                'url'  => esc_url_raw($uploaded['url']),
+                'name' => basename($uploaded['file']),
+                'size' => (int) $file['size'],
+            )
+        );
+    }
+
+    /**
+     * Redirect WordPress uploads for Easy Appointments custom fields into a dedicated folder.
+     *
+     * @param array $uploads Upload directory data.
+     * @return array
+     */
+    public function filter_ea_upload_dir($uploads)
+    {
+        $subdir = isset($uploads['subdir']) ? $uploads['subdir'] : '';
+        $uploads['subdir'] = '/easy-appointments' . $subdir;
+        $uploads['path']   = $uploads['basedir'] . $uploads['subdir'];
+        $uploads['url']    = $uploads['baseurl'] . $uploads['subdir'];
+        return $uploads;
+    }
+
+    /**
+     * Save sanitized custom field values for an appointment.
+     *
+     * @param int   $app_id
+     * @param array $data
+     * @param array $meta
+     * @param bool  $response
+     * @return bool
+     */
+    protected function save_appointment_meta_fields($app_id, $data, $meta, $response)
+    {
+        foreach ($meta as $f) {
+            $fields = array(
+                'app_id'   => $app_id,
+                'field_id' => $f->id,
+                'value'    => '',
+            );
+
+            $raw = null;
+            if (array_key_exists($f->slug, $data)) {
+                $raw = isset($data[$f->slug]) ? wp_unslash($data[$f->slug]) : '';
+            } else {
+                $alt_key = str_replace('-', '_', $f->slug);
+                if (array_key_exists($alt_key, $data)) {
+                    $raw = isset($data[$alt_key]) ? wp_unslash($data[$alt_key]) : '';
+                }
+            }
+
+            if ($raw !== null) {
+                $fields['value'] = $this->sanitize_meta_field_value($f, $raw);
+            }
+
+            $response = $response && $this->models->replace('ea_fields', $fields, true, true);
+        }
+
+        return $response;
+    }
+
+    /**
+     * Sanitize an incoming custom field value according to field type.
+     *
+     * @param object $field
+     * @param mixed  $value
+     * @return string
+     */
+    protected function sanitize_meta_field_value($field, $value)
+    {
+        if ($field->type === 'TEXTAREA') {
+            return sanitize_textarea_field($value);
+        }
+
+        if ($field->type === 'FILE') {
+            $url = esc_url_raw(trim((string) $value));
+            if ($url === '') {
+                return '';
+            }
+            $upload_dir = wp_upload_dir();
+            $allowed_prefix = trailingslashit($upload_dir['baseurl']) . 'easy-appointments/';
+            if (strpos($url, $allowed_prefix) !== 0) {
+                return '';
+            }
+            return $url;
+        }
+
+        return sanitize_text_field($value);
+    }
+
+    /**
+     * Return safe allowed MIME types for a FILE custom field configuration.
+     *
+     * @param string $configured_extensions Comma-separated extension string from field->mixed.
+     * @return array
+     */
+    protected function get_allowed_file_mimes($configured_extensions = '')
+    {
+        $safe_mimes = array(
+            'pdf'  => 'application/pdf',
+            'jpg'  => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'png'  => 'image/png',
+            'gif'  => 'image/gif',
+            'webp' => 'image/webp',
+            'doc'  => 'application/msword',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'xls'  => 'application/vnd.ms-excel',
+            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'csv'  => 'text/csv',
+            'txt'  => 'text/plain',
+            'rtf'  => 'application/rtf',
+            'odt'  => 'application/vnd.oasis.opendocument.text',
+            'ods'  => 'application/vnd.oasis.opendocument.spreadsheet',
+            'zip'  => 'application/zip',
+        );
+
+        $raw = trim((string) $configured_extensions);
+        $extensions = $raw === ''
+            ? array('pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx')
+            : array_filter(array_map(function ($ext) {
+                return ltrim(strtolower(trim($ext)), '.');
+            }, explode(',', $raw)));
+
+        $result = array();
+        foreach ($extensions as $ext) {
+            if (isset($safe_mimes[$ext])) {
+                $result[$ext] = $safe_mimes[$ext];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Create directory protection files inside the Easy Appointments upload folder.
+     *
+     * @param string $base_dir
+     */
+    protected function ensure_upload_dir_security($base_dir)
+    {
+        if (empty($base_dir)) {
+            return;
+        }
+        if (!file_exists($base_dir)) {
+            wp_mkdir_p($base_dir);
+        }
+        $index_file = trailingslashit($base_dir) . 'index.php';
+        if (!file_exists($index_file)) {
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+            @file_put_contents($index_file, "<?php\n// Silence is golden.\n");
+        }
+        $htaccess_file = trailingslashit($base_dir) . '.htaccess';
+        if (!file_exists($htaccess_file)) {
+            $rules = "<FilesMatch \"\\.(?i:php|phtml|phar|php[0-9])$\">\n"
+                . "    <IfModule mod_authz_core.c>\n"
+                . "        Require all denied\n"
+                . "    </IfModule>\n"
+                . "    <IfModule !mod_authz_core.c>\n"
+                . "        Order allow,deny\n"
+                . "        Deny from all\n"
+                . "    </IfModule>\n"
+                . "</FilesMatch>\n";
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+            @file_put_contents($htaccess_file, $rules);
         }
     }
 

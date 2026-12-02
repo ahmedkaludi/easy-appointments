@@ -1559,6 +1559,11 @@
 
             var form = this.$element.find('form');
 
+            if (this.$element.find('.ea-file-upload-wrap.is-uploading').length > 0) {
+                alert(ea_settings['trans.file-wait-upload'] || 'Please wait for file upload to finish.');
+                return;
+            }
+
             if (!form.valid()) {
                 return;
             }
@@ -1699,6 +1704,11 @@
             }
 
             var form = this.$element.find('form');
+
+            if (this.$element.find('.ea-file-upload-wrap.is-uploading').length > 0) {
+                alert(ea_settings['trans.file-wait-upload'] || 'Please wait for file upload to finish.');
+                return;
+            }
 
             if (!form.valid()) {
                 return;

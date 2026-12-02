@@ -94,6 +94,18 @@ class Easy_EA_Frontend
             true
         );
 
+        // custom file upload script
+        $file_upload_version = file_exists(EA_PLUGIN_DIR . 'js/ea-file-upload.js')
+            ? filemtime(EA_PLUGIN_DIR . 'js/ea-file-upload.js')
+            : EASY_APPOINTMENTS_VERSION;
+        wp_register_script(
+            'ea-file-upload',
+            EA_PLUGIN_URL . 'js/ea-file-upload.js',
+            array('jquery'),
+            $file_upload_version,
+            true
+        );
+
         // frontend standard script
         $front_end_version = file_exists(EA_PLUGIN_DIR . 'js/frontend.js')
             ? filemtime(EA_PLUGIN_DIR . 'js/frontend.js')
@@ -101,7 +113,7 @@ class Easy_EA_Frontend
         wp_register_script(
             'ea-front-end',
             EA_PLUGIN_URL . 'js/frontend.js',
-            array('jquery', 'jquery-ui-datepicker', 'ea-datepicker-localization', 'moment', 'ea-masked'),
+            array('jquery', 'jquery-ui-datepicker', 'ea-datepicker-localization', 'moment', 'ea-masked', 'ea-file-upload'),
             $front_end_version,
             true
         );
@@ -125,7 +137,7 @@ class Easy_EA_Frontend
         wp_register_script(
             'ea-front-bootstrap',
             EA_PLUGIN_URL . 'js/frontend-bootstrap.js',
-            array('jquery', 'jquery-ui-datepicker', 'ea-datepicker-localization', 'moment', 'ea-masked'),
+            array('jquery', 'jquery-ui-datepicker', 'ea-datepicker-localization', 'moment', 'ea-masked', 'ea-file-upload'),
             $front_bootstrap_version,
             true
         );
@@ -344,6 +356,7 @@ class Easy_EA_Frontend
         $settings['trans.add-to-calendar'] = easy_ea_helper_polylang_trans($this->options->get_option_value('trans.add-to-calendar', __('Add to Google Calendar', 'easy-appointments')));
         $settings['trans.description'] = easy_ea_helper_polylang_trans($this->options->get_option_value('trans.description', __('Description', 'easy-appointments')));
         $settings['trans.confirmation-title'] = $this->resolve_confirmation_title($settings);
+        $this->add_file_upload_translations($settings);
 
         $customCss = $settings['custom.css'];
         $customCss = wp_strip_all_tags($customCss);
@@ -542,12 +555,45 @@ class Easy_EA_Frontend
             } else if ($item->type == 'TEXTAREA') {
                 $msg = ($r) ? 'data-rule-required="true" data-msg-required="' . __('This field is required.', 'easy-appointments') . '"' : '';
                 $html .= '<textarea class="form-control custom-field" rows="3" style="height: auto;" name="' . $item->slug . '" ' . $msg . '></textarea>';
+            } else if ($item->type == 'FILE') {
+                $msg = ($r) ? 'data-rule-required="true" data-msg-required="' . esc_attr__('This field is required.', 'easy-appointments') . '"' : '';
+                $allowed_exts = !empty($item->mixed) && trim($item->mixed) !== '' ? trim($item->mixed) : 'pdf,jpg,jpeg,png,doc,docx';
+                $accept_parts = array_filter(array_map(function ($ext) {
+                    $clean = ltrim(trim($ext), '.');
+                    return $clean !== '' ? '.' . $clean : '';
+                }, explode(',', $allowed_exts)));
+                $accept_attr = implode(',', $accept_parts);
+                $max_mb = !empty($item->default_value) ? max(1, min(50, (int) $item->default_value)) : 5;
+
+                $html .= '<div class="ea-file-upload-wrap" data-field-id="' . esc_attr($item->id) . '" data-allowed="' . esc_attr($allowed_exts) . '" data-max-mb="' . esc_attr($max_mb) . '">';
+                $html .= '<input class="form-control custom-field dummy ea-file-input" type="file" name="' . esc_attr($item->slug) . '_file" accept="' . esc_attr($accept_attr) . '" ' . $msg . ' />';
+                $html .= '<input type="hidden" class="custom-field ea-file-value" name="' . esc_attr($item->slug) . '" value="" />';
+                $html .= '<div class="ea-file-hint">' . esc_html__('Allowed:', 'easy-appointments') . ' ' . esc_html($allowed_exts) . ' (' . esc_html__('Max size:', 'easy-appointments') . ' ' . esc_html($max_mb) . ' MB)</div>';
+                $html .= '<div class="ea-file-status" style="display:none;"></div>';
+                $html .= '</div>';
             }
 
             $html .= '</p>';
         }
 
         return $html;
+    }
+
+    /**
+     * Populate translatable strings used by custom FILE upload fields.
+     *
+     * @param array $settings Settings array passed to frontend JS.
+     */
+    private function add_file_upload_translations(&$settings)
+    {
+        $settings['trans.file-uploading']    = __('Uploading file...', 'easy-appointments');
+        $settings['trans.file-upload-error'] = __('File upload failed. Please try again.', 'easy-appointments');
+        $settings['trans.file-invalid-type'] = __('Invalid file type. Allowed: %s', 'easy-appointments');
+        $settings['trans.file-too-large']    = __('File is too large. Maximum allowed size: %s MB', 'easy-appointments');
+        $settings['trans.file-remove']       = __('Remove', 'easy-appointments');
+        $settings['trans.file-wait-upload']  = __('Please wait for file upload to finish.', 'easy-appointments');
+        $settings['trans.file-allowed-types'] = __('Allowed:', 'easy-appointments');
+        $settings['trans.file-max-size']     = __('Max size:', 'easy-appointments');
     }
 
     private function output_inline_ea_settings($settings, $customCss)
@@ -1041,6 +1087,7 @@ class Easy_EA_Frontend
         $settings['trans.add-to-calendar'] = easy_ea_helper_polylang_trans($this->options->get_option_value('trans.add-to-calendar', __('Add to Google Calendar', 'easy-appointments')));
         $settings['trans.description'] = easy_ea_helper_polylang_trans($this->options->get_option_value('trans.description', __('Description', 'easy-appointments')));
         $settings['trans.confirmation-title'] = $this->resolve_confirmation_title($settings);
+        $this->add_file_upload_translations($settings);
 
         // datetime format
         $settings['time_format'] = $this->datetime->convert_to_moment_format(get_option('time_format', 'H:i'));
