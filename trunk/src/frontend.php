@@ -107,11 +107,14 @@ class Easy_EA_Frontend
         );
 
         // bootstrap script
+        $bootstrap_js_version = file_exists(EA_PLUGIN_DIR . 'components/bootstrap/js/bootstrap.js')
+            ? filemtime(EA_PLUGIN_DIR . 'components/bootstrap/js/bootstrap.js')
+            : EASY_APPOINTMENTS_VERSION;
         wp_register_script(
             'ea-bootstrap',
             EA_PLUGIN_URL . 'components/bootstrap/js/bootstrap.js',
-            array(),
-            EASY_APPOINTMENTS_VERSION,
+            array('jquery'),
+            $bootstrap_js_version,
             true
         );
 

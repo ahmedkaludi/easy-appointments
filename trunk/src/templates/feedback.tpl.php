@@ -4,124 +4,18 @@ if (!defined('WPINC')) {
     die;
 }
 
-global $wpdb;
-$feedback_table  = $wpdb->prefix . 'ea_feedback';
-$charset_collate = $wpdb->get_charset_collate();
-
-// Ensure table exists before querying
-// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $feedback_table)) !== $feedback_table) {
-    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-    $wpdb->query(
-        "CREATE TABLE IF NOT EXISTS {$feedback_table} (
-            id int(11) NOT NULL AUTO_INCREMENT,
-            appointment_id int(11) DEFAULT NULL,
-            user_id int(11) DEFAULT NULL,
-            customer_email varchar(255) DEFAULT NULL,
-            customer_name varchar(255) DEFAULT NULL,
-            service_id int(11) DEFAULT NULL,
-            worker_id int(11) DEFAULT NULL,
-            location_id int(11) DEFAULT NULL,
-            rating tinyint(1) NOT NULL,
-            comment text DEFAULT NULL,
-            created datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (id),
-            KEY feedback_user (user_id),
-            KEY feedback_email (customer_email),
-            KEY feedback_app (appointment_id)
-        ) {$charset_collate}"
-    );
-}
-
-// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-$rating_filter = isset($_GET['rating']) ? absint(wp_unslash($_GET['rating'])) : 0;
-if ($rating_filter < 1 || $rating_filter > 5) {
-    $rating_filter = 0;
-}
-
-// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-$search = isset($_GET['s']) ? sanitize_text_field(wp_unslash($_GET['s'])) : '';
-
-// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-$sort_by = isset($_GET['sortBy']) ? sanitize_key(wp_unslash($_GET['sortBy'])) : 'id';
-$allowed_sort_columns = array(
-    'id'      => 'f.id',
-    'rating'  => 'f.rating',
-    'created' => 'f.created',
-);
-if (!array_key_exists($sort_by, $allowed_sort_columns)) {
-    $sort_by = 'id';
-}
-$order_column = $allowed_sort_columns[$sort_by];
-
-// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-$sort_dir = (isset($_GET['sortDir']) && strtoupper(sanitize_text_field(wp_unslash($_GET['sortDir']))) === 'ASC') ? 'ASC' : 'DESC';
-
-// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-$paged    = isset($_GET['paged']) ? max(1, absint(wp_unslash($_GET['paged']))) : 1;
-$per_page = 20;
-$offset   = ($paged - 1) * $per_page;
-
-// Stats summary
-// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-$stats = $wpdb->get_row("SELECT COUNT(*) AS total_count, COALESCE(AVG(rating), 0) AS avg_rating FROM {$feedback_table}");
-
-$where_clauses = array();
-$where_args    = array();
-
-if ($rating_filter > 0) {
-    $where_clauses[] = 'f.rating = %d';
-    $where_args[]    = $rating_filter;
-}
-
-if ($search !== '') {
-    $like = '%' . $wpdb->esc_like($search) . '%';
-    $where_clauses[] = '(f.customer_name LIKE %s OR f.customer_email LIKE %s OR f.comment LIKE %s OR s.name LIKE %s OR w.name LIKE %s OR l.name LIKE %s OR CAST(f.appointment_id AS CHAR) LIKE %s OR CAST(f.id AS CHAR) LIKE %s)';
-    $where_args      = array_merge($where_args, array($like, $like, $like, $like, $like, $like, $like, $like));
-}
-
-$where_sql = !empty($where_clauses) ? ' WHERE ' . implode(' AND ', $where_clauses) : '';
-
-$joins_sql = "LEFT JOIN {$wpdb->prefix}ea_services s ON s.id = f.service_id
-    LEFT JOIN {$wpdb->prefix}ea_staff w ON w.id = f.worker_id
-    LEFT JOIN {$wpdb->prefix}ea_locations l ON l.id = f.location_id";
-
-$count_sql = "SELECT COUNT(*) FROM {$feedback_table} f {$joins_sql} {$where_sql}";
-if (!empty($where_args)) {
-    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-    $count_sql = $wpdb->prepare($count_sql, $where_args);
-}
-// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
-$filtered_total = (int) $wpdb->get_var($count_sql);
-$total_pages    = max(1, (int) ceil($filtered_total / $per_page));
-if ($paged > $total_pages) {
-    $paged  = $total_pages;
-    $offset = ($paged - 1) * $per_page;
-}
-
-$list_sql = "SELECT f.*, s.name AS service_name, w.name AS worker_name, l.name AS location_name
-    FROM {$feedback_table} f
-    {$joins_sql}
-    {$where_sql}
-    ORDER BY {$order_column} {$sort_dir}
-    LIMIT %d OFFSET %d";
-$query_args = array_merge($where_args, array($per_page, $offset));
-// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
-$rows = $wpdb->get_results($wpdb->prepare($list_sql, $query_args));
-
-$is_enabled    = ($this->options->get_option_value('feedback.enabled', '0') === '1');
-$settings_slug = (class_exists('EA_UI_Switcher') && EA_UI_Switcher::is_new_ui()) ? 'easy_app_settings_new' : 'easy_app_settings';
-$settings_url  = admin_url('admin.php?page=' . $settings_slug);
-$total_count   = (int) ($stats ? $stats->total_count : 0);
-$avg_rating    = number_format((float) ($stats ? $stats->avg_rating : 0), 1);
-
-$base_args = array(
-    'page'    => 'easy_app_feedback',
-    'rating'  => $rating_filter,
-    's'       => $search,
-    'sortBy'  => $sort_by,
-    'sortDir' => $sort_dir,
-);
+$rows           = isset($feedback_data['rows']) ? $feedback_data['rows'] : array();
+$rating_filter  = isset($feedback_data['rating_filter']) ? (int) $feedback_data['rating_filter'] : 0;
+$search         = isset($feedback_data['search']) ? (string) $feedback_data['search'] : '';
+$sort_by        = isset($feedback_data['sort_by']) ? (string) $feedback_data['sort_by'] : 'id';
+$sort_dir       = isset($feedback_data['sort_dir']) ? (string) $feedback_data['sort_dir'] : 'DESC';
+$paged          = isset($feedback_data['paged']) ? (int) $feedback_data['paged'] : 1;
+$total_pages    = isset($feedback_data['total_pages']) ? (int) $feedback_data['total_pages'] : 1;
+$is_enabled     = !empty($feedback_data['is_enabled']);
+$settings_url   = isset($feedback_data['settings_url']) ? $feedback_data['settings_url'] : admin_url('admin.php?page=easy_app_settings_new');
+$total_count    = isset($feedback_data['total_count']) ? (int) $feedback_data['total_count'] : 0;
+$avg_rating     = isset($feedback_data['avg_rating']) ? $feedback_data['avg_rating'] : '0.0';
+$base_args      = isset($feedback_data['base_args']) ? $feedback_data['base_args'] : array('page' => 'easy_app_feedback');
 
 $ea_sort_url = function ($key) use ($base_args, $sort_by, $sort_dir) {
     $next_dir = ($sort_by === $key && $sort_dir === 'DESC') ? 'ASC' : 'DESC';

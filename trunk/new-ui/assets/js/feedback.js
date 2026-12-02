@@ -7,7 +7,7 @@
     'use strict';
 
     $(function () {
-        var $app = $('#ea-mnui-feedback-app');
+        var $app = $('#ea-mnui-feedback-app, #ea-classic-feedback-app');
 
         if (!$app.length || typeof eaNewFeedbackUI === 'undefined') {
             return;
@@ -78,12 +78,31 @@
         function updateEmptyState() {
             var remaining = $tableBody.find('tr.ea-mnui-row').length;
             if (remaining === 0) {
-                $emptyState.show();
+                if ($emptyState.length) {
+                    $emptyState.show();
+                } else {
+                    $tableBody.html('<tr id="ea-fb-empty-row"><td colspan="8">' + (i18n.noResults || 'No customer feedback found.') + '</td></tr>');
+                }
                 $('#ea-mnui-pagination').empty();
             } else {
                 $emptyState.hide();
             }
             checkBulkButton();
+        }
+
+        function confirmAction(title, message, onConfirm) {
+            if (typeof window.eaConfirm === 'function') {
+                window.eaConfirm({
+                    title: title,
+                    message: message,
+                    confirmLabel: i18n.delete || 'Delete',
+                    cancelLabel: i18n.cancel || 'Cancel',
+                    isDanger: true,
+                    onConfirm: onConfirm
+                });
+            } else if (window.confirm(message)) {
+                onConfirm();
+            }
         }
 
         function deleteFeedbackIds(ids, $triggerBtns) {
@@ -161,16 +180,13 @@
                 return;
             }
 
-            window.eaConfirm({
-                title: i18n.deleteTitle || 'Delete Feedback',
-                message: i18n.confirmDelete || 'Are you sure you want to delete this feedback entry?',
-                confirmLabel: i18n.delete || 'Delete',
-                cancelLabel: i18n.cancel || 'Cancel',
-                isDanger: true,
-                onConfirm: function () {
+            confirmAction(
+                i18n.deleteTitle || 'Delete Feedback',
+                i18n.confirmDelete || 'Are you sure you want to delete this feedback entry?',
+                function () {
                     deleteFeedbackIds([id], $btn);
                 }
-            });
+            );
         });
 
         // Bulk delete
@@ -183,16 +199,13 @@
 
             var message = (i18n.confirmDeleteSelected || 'Delete %d selected feedback entries?').replace('%d', ids.length);
 
-            window.eaConfirm({
-                title: i18n.deleteSelectedTitle || 'Delete Feedback',
-                message: message,
-                confirmLabel: i18n.delete || 'Delete',
-                cancelLabel: i18n.cancel || 'Cancel',
-                isDanger: true,
-                onConfirm: function () {
+            confirmAction(
+                i18n.deleteSelectedTitle || 'Delete Feedback',
+                message,
+                function () {
                     deleteFeedbackIds(ids, $bulkDeleteBtn);
                 }
-            });
+            );
         });
 
         checkBulkButton();
