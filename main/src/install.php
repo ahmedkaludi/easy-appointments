@@ -202,21 +202,42 @@ class EAInstallTools
             PRIMARY KEY (id)
         ) ' . $charset_collate . ';';
 
-        // Foreign keys (dbDelta does NOT handle these)
-        $alter_querys[] =
-            'ALTER TABLE ' . $table_prefix . 'ea_appointments
-            ADD CONSTRAINT ' . $table_prefix . 'ea_appointments_ibfk_1 FOREIGN KEY (location) REFERENCES ' . $table_prefix . 'ea_locations (id) ON DELETE CASCADE,
-            ADD CONSTRAINT ' . $table_prefix . 'ea_appointments_ibfk_2 FOREIGN KEY (service) REFERENCES ' . $table_prefix . 'ea_services (id) ON DELETE CASCADE,
-            ADD CONSTRAINT ' . $table_prefix . 'ea_appointments_ibfk_3 FOREIGN KEY (worker) REFERENCES ' . $table_prefix . 'ea_staff (id) ON DELETE CASCADE';
+        // Foreign keys (dbDelta does NOT handle these). init_db() also runs on
+        // reactivation and updates, so only add what is missing: adding a
+        // constraint name that already exists fails with errno 121
+        // ("Duplicate key on write or update").
+        $foreign_keys = array(
+            'ea_appointments' => array('location' => 'ea_locations', 'service' => 'ea_services', 'worker' => 'ea_staff'),
+            'ea_connections'  => array('location' => 'ea_locations', 'service' => 'ea_services', 'worker' => 'ea_staff'),
+        );
 
-        $alter_querys[] =
-            'ALTER TABLE ' . $table_prefix . 'ea_connections
-            ADD CONSTRAINT ' . $table_prefix . 'ea_connections_ibfk_1 FOREIGN KEY (location) REFERENCES ' . $table_prefix . 'ea_locations (id) ON DELETE CASCADE,
-            ADD CONSTRAINT ' . $table_prefix . 'ea_connections_ibfk_2 FOREIGN KEY (service) REFERENCES ' . $table_prefix . 'ea_services (id) ON DELETE CASCADE,
-            ADD CONSTRAINT ' . $table_prefix . 'ea_connections_ibfk_3 FOREIGN KEY (worker) REFERENCES ' . $table_prefix . 'ea_staff (id) ON DELETE CASCADE';
+        foreach ($foreign_keys as $table => $columns) {
+            $additions = array();
+            $index = 1;
 
-        $alter_querys[] = 'ALTER TABLE ' . $table_prefix . 'ea_services ADD COLUMN description TEXT NULL';
-        $alter_querys[] = 'ALTER TABLE ' . $table_prefix . 'ea_connections ADD COLUMN cancel_time VARCHAR(20) DEFAULT NULL';
+            foreach ($columns as $column => $referenced_table) {
+                $constraint = $table_prefix . $table . '_ibfk_' . $index;
+                $index++;
+
+                if ($this->foreign_key_exists($constraint)) {
+                    continue;
+                }
+
+                $additions[] = 'ADD CONSTRAINT ' . $constraint . ' FOREIGN KEY (' . $column . ') REFERENCES ' . $table_prefix . $referenced_table . ' (id) ON DELETE CASCADE';
+            }
+
+            if (!empty($additions)) {
+                $alter_querys[] = 'ALTER TABLE ' . $table_prefix . $table . ' ' . implode(', ', $additions);
+            }
+        }
+
+        if (!$this->column_exists($table_prefix . 'ea_services', 'description')) {
+            $alter_querys[] = 'ALTER TABLE ' . $table_prefix . 'ea_services ADD COLUMN description TEXT NULL';
+        }
+
+        if (!$this->column_exists($table_prefix . 'ea_connections', 'cancel_time')) {
+            $alter_querys[] = 'ALTER TABLE ' . $table_prefix . 'ea_connections ADD COLUMN cancel_time VARCHAR(20) DEFAULT NULL';
+        }
 
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
@@ -234,6 +255,53 @@ class EAInstallTools
         update_option('easy_app_db_version', $this->easy_app_db_version);
     }
 
+
+    /**
+     * Whether a foreign key with this name already exists in the current database.
+     * InnoDB constraint names are unique per database, not per table.
+     *
+     * @param string $constraint
+     * @return bool
+     */
+    private function foreign_key_exists($constraint)
+    {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $count = $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
+                WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'FOREIGN KEY' AND CONSTRAINT_NAME = %s",
+                $constraint
+            )
+        );
+
+        return (int) $count > 0;
+    }
+
+    /**
+     * Whether a table already has a column.
+     *
+     * @param string $table
+     * @param string $column
+     * @return bool
+     */
+    private function column_exists($table, $column)
+    {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $count = $wpdb->get_var(
+            $wpdb->prepare(
+                'SELECT COUNT(*) FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s',
+                $table,
+                $column
+            )
+        );
+
+        return (int) $count > 0;
+    }
 
     /**
      * Insert start data into options
