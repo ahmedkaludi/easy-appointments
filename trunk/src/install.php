@@ -61,7 +61,6 @@ class EAInstallTools
         $charset_collate = $wpdb->get_charset_collate();
 
         $table_querys = array();
-        $alter_querys = array();
 
         // ea_appointments
         $table_querys[] =
@@ -203,37 +202,105 @@ class EAInstallTools
             PRIMARY KEY (id)
         ) ' . $charset_collate . ';';
 
-        // Foreign keys (dbDelta does NOT handle these)
-        $alter_querys[] =
-            'ALTER TABLE ' . $table_prefix . 'ea_appointments
-            ADD CONSTRAINT ' . $table_prefix . 'ea_appointments_ibfk_1 FOREIGN KEY (location) REFERENCES ' . $table_prefix . 'ea_locations (id) ON DELETE CASCADE,
-            ADD CONSTRAINT ' . $table_prefix . 'ea_appointments_ibfk_2 FOREIGN KEY (service) REFERENCES ' . $table_prefix . 'ea_services (id) ON DELETE CASCADE,
-            ADD CONSTRAINT ' . $table_prefix . 'ea_appointments_ibfk_3 FOREIGN KEY (worker) REFERENCES ' . $table_prefix . 'ea_staff (id) ON DELETE CASCADE';
-
-        $alter_querys[] =
-            'ALTER TABLE ' . $table_prefix . 'ea_connections
-            ADD CONSTRAINT ' . $table_prefix . 'ea_connections_ibfk_1 FOREIGN KEY (location) REFERENCES ' . $table_prefix . 'ea_locations (id) ON DELETE CASCADE,
-            ADD CONSTRAINT ' . $table_prefix . 'ea_connections_ibfk_2 FOREIGN KEY (service) REFERENCES ' . $table_prefix . 'ea_services (id) ON DELETE CASCADE,
-            ADD CONSTRAINT ' . $table_prefix . 'ea_connections_ibfk_3 FOREIGN KEY (worker) REFERENCES ' . $table_prefix . 'ea_staff (id) ON DELETE CASCADE';
-
-        $alter_querys[] = 'ALTER TABLE ' . $table_prefix . 'ea_services ADD COLUMN description TEXT NULL';
-        $alter_querys[] = 'ALTER TABLE ' . $table_prefix . 'ea_connections ADD COLUMN cancel_time VARCHAR(20) DEFAULT NULL';
-
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
         foreach ($table_querys as $query) {
             dbDelta($query);
         }
 
-        foreach ($alter_querys as $query) {
-            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-            @$wpdb->query($query);
-        }
+        $this->maybe_add_column($table_prefix . 'ea_services', 'description', 'TEXT NULL');
+        $this->maybe_add_column($table_prefix . 'ea_connections', 'cancel_time', 'VARCHAR(20) DEFAULT NULL');
+        $this->maybe_add_foreign_keys();
 
         $this->ea_create_customers_table();
         $this->ea_create_feedback_table();
 
         update_option('easy_app_db_version', $this->easy_app_db_version);
+    }
+
+    /**
+     * Add foreign key constraints only if they do not already exist in the current database schema.
+     */
+    protected function maybe_add_foreign_keys()
+    {
+        $table_prefix = $this->wpdb->prefix;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $existing_constraints = $this->wpdb->get_col(
+            "SELECT CONSTRAINT_NAME
+             FROM information_schema.TABLE_CONSTRAINTS
+             WHERE TABLE_SCHEMA = DATABASE()
+               AND CONSTRAINT_TYPE = 'FOREIGN KEY'"
+        );
+        if (!is_array($existing_constraints)) {
+            $existing_constraints = array();
+        }
+        $existing_lookup = array_flip(array_map('strtolower', $existing_constraints));
+
+        $constraints_by_table = array(
+            $table_prefix . 'ea_appointments' => array(
+                $table_prefix . 'ea_appointments_ibfk_1' => array('location', $table_prefix . 'ea_locations'),
+                $table_prefix . 'ea_appointments_ibfk_2' => array('service', $table_prefix . 'ea_services'),
+                $table_prefix . 'ea_appointments_ibfk_3' => array('worker', $table_prefix . 'ea_staff'),
+            ),
+            $table_prefix . 'ea_connections' => array(
+                $table_prefix . 'ea_connections_ibfk_1' => array('location', $table_prefix . 'ea_locations'),
+                $table_prefix . 'ea_connections_ibfk_2' => array('service', $table_prefix . 'ea_services'),
+                $table_prefix . 'ea_connections_ibfk_3' => array('worker', $table_prefix . 'ea_staff'),
+            ),
+        );
+
+        foreach ($constraints_by_table as $table => $constraints) {
+            $clauses = array();
+            foreach ($constraints as $name => $spec) {
+                if (isset($existing_lookup[strtolower($name)])) {
+                    continue;
+                }
+                list($column, $ref_table) = $spec;
+                $clauses[] = sprintf(
+                    'ADD CONSTRAINT %s FOREIGN KEY (%s) REFERENCES %s (id) ON DELETE CASCADE',
+                    $name,
+                    $column,
+                    $ref_table
+                );
+            }
+
+            if (!empty($clauses)) {
+                $sql = 'ALTER TABLE ' . $table . ' ' . implode(', ', $clauses);
+                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+                @$this->wpdb->query($sql);
+            }
+        }
+    }
+
+    /**
+     * Add a column to an existing table only if it does not already exist.
+     *
+     * @param string $table_name
+     * @param string $column_name
+     * @param string $column_definition
+     */
+    protected function maybe_add_column($table_name, $column_name, $column_definition)
+    {
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $exists = $this->wpdb->get_var(
+            $this->wpdb->prepare(
+                "SELECT COUNT(*)
+                 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE()
+                   AND TABLE_NAME = %s
+                   AND COLUMN_NAME = %s",
+                $table_name,
+                $column_name
+            )
+        );
+
+        if ((int) $exists > 0) {
+            return;
+        }
+
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        @$this->wpdb->query("ALTER TABLE {$table_name} ADD COLUMN {$column_name} {$column_definition}");
     }
 
 
