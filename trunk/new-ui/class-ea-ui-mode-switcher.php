@@ -17,7 +17,8 @@ class EA_UI_Switcher
 
     public function init()
     {
-        add_action('admin_init', array($this, 'handle_cross_ui_redirect'));
+        add_action('admin_menu', array($this, 'handle_cross_ui_redirect'), 999);
+        add_action('admin_page_access_denied', array($this, 'handle_cross_ui_redirect'));
         add_action('admin_post_ea_switch_ui_mode', array($this, 'handle_switch'));
         add_action('admin_notices', array($this, 'render_switch_notice'));
         add_action('admin_head', array($this, 'render_switch_styles'));
@@ -226,7 +227,7 @@ class EA_UI_Switcher
      */
     public function handle_cross_ui_redirect()
     {
-        if (!current_user_can('manage_options')) {
+        if (wp_doing_ajax()) {
             return;
         }
 
@@ -248,44 +249,51 @@ class EA_UI_Switcher
             'easy_app_publish_new'      => 'easy_app_publish',
             'easy_app_customers_new'    => 'easy_app_customer',
             'easy_app_settings_new'     => 'easy_app_settings',
-            'easy_app_vacation_new'     => 'easy_app_tools',
-            'easy_app_help_support_new' => 'easy_app_help_support',
+            'easy_app_vacation_new'     => 'easy_app_vacation',
+            'easy_app_help_support_new' => 'easy_app_help_suppport',
         );
 
         // Mapping from Classic UI slugs to New UI slugs
         $old_to_new = array(
-            'easy_app_locations'    => 'easy_app_locations_new',
-            'easy_app_services'     => 'easy_app_services_new',
-            'easy_app_workers'      => 'easy_app_workers_new',
-            'easy_app_connections'  => 'easy_app_connections_new',
-            'easy_app_publish'      => 'easy_app_publish_new',
-            'easy_app_customer'     => 'easy_app_customers_new',
-            'easy_app_settings'     => 'easy_app_settings_new',
-            'easy_app_tools'        => 'easy_app_vacation_new',
-            'easy_app_help_support' => 'easy_app_help_support_new',
+            'easy_app_appointments_new' => 'easy_app_top_level',
+            'easy_app_locations'        => 'easy_app_locations_new',
+            'easy_app_services'         => 'easy_app_services_new',
+            'easy_app_workers'          => 'easy_app_workers_new',
+            'easy_app_connections'      => 'easy_app_connections_new',
+            'easy_app_publish'          => 'easy_app_publish_new',
+            'easy_app_customer'         => 'easy_app_customers_new',
+            'easy_app_settings'         => 'easy_app_settings_new',
+            'easy_app_tools'            => 'easy_app_settings_new',
+            'easy_app_vacation'         => 'easy_app_vacation_new',
+            'easy_app_help_suppport'    => 'easy_app_help_support_new',
+            'easy_app_help_support'     => 'easy_app_help_support_new',
         );
 
-        if (!$is_new && isset($new_to_old[$page])) {
-            $target_slug = $new_to_old[$page];
-            // Preserve other query parameters
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            $query_args = $_GET;
-            unset($query_args['page']);
-            $target_url = add_query_arg(array_merge(array('page' => $target_slug), $query_args), admin_url('admin.php'));
-            wp_safe_redirect($target_url);
-            exit;
+        $map         = $is_new ? $old_to_new : $new_to_old;
+        $target_slug = isset($map[$page]) ? $map[$page] : '';
+        $fragment    = ($is_new && 'easy_app_tools' === $page) ? '#tools' : '';
+
+        if ('' === $target_slug && 'easy_app_daily_schedule' === $page && class_exists('EA_Daily_Schedule_New_UI') && !EA_Daily_Schedule_New_UI::is_enabled()) {
+            $target_slug = 'easy_app_top_level';
         }
 
-        if ($is_new && isset($old_to_new[$page])) {
-            $target_slug = $old_to_new[$page];
-            // Preserve other query parameters
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-            $query_args = $_GET;
-            unset($query_args['page']);
-            $target_url = add_query_arg(array_merge(array('page' => $target_slug), $query_args), admin_url('admin.php'));
-            wp_safe_redirect($target_url);
-            exit;
+        if ('' === $target_slug) {
+            return;
         }
+
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+        $required_cap = apply_filters('easy-appointments-user-menu-capabilities', 'manage_options', $target_slug);
+        if (!current_user_can('manage_options') && !current_user_can($required_cap)) {
+            return;
+        }
+
+        // Preserve other query parameters
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $query_args = map_deep(wp_unslash($_GET), 'sanitize_text_field');
+        unset($query_args['page']);
+        $target_url = add_query_arg(array_merge(array('page' => $target_slug), $query_args), admin_url('admin.php')) . $fragment;
+        wp_safe_redirect($target_url);
+        exit;
     }
 
     /**
