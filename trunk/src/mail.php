@@ -1480,11 +1480,11 @@ class EAMail
             return array();
         }
 
-        $table = $this->wpdb->prefix . 'ea_appointments';
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        $rows = $this->wpdb->get_results(
-            $this->wpdb->prepare(
-                "SELECT * FROM {$table} WHERE recurrence_id = %s ORDER BY start ASC, id ASC",
+        $wpdb = $this->wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT * FROM {$wpdb->prefix}ea_appointments WHERE recurrence_id = %s ORDER BY start ASC, id ASC",
                 $row['recurrence_id']
             ),
             ARRAY_A

@@ -277,7 +277,7 @@ class EALogic
      */
     private function get_connections_for_day($location, $service, $worker, $day, $is_working = 1)
     {
-        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $query = $this->wpdb->prepare(
             "SELECT * FROM {$this->wpdb->prefix}ea_connections WHERE
             location=%d AND
@@ -288,6 +288,7 @@ class EALogic
             (day_to IS NULL OR day_to >= %s)",
             $location, $service, $worker, $is_working, $day, $day
         );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.NotPrepared
         return $this->wpdb->get_results($query);
     }

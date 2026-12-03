@@ -1144,28 +1144,29 @@ class EAAdminPanel
         $charset_collate = $wpdb->get_charset_collate();
 
         // Ensure table exists before querying
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $feedback_table)) !== $feedback_table) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-            $wpdb->query(
-                "CREATE TABLE IF NOT EXISTS {$feedback_table} (
-                    id int(11) NOT NULL AUTO_INCREMENT,
-                    appointment_id int(11) DEFAULT NULL,
-                    user_id int(11) DEFAULT NULL,
-                    customer_email varchar(255) DEFAULT NULL,
-                    customer_name varchar(255) DEFAULT NULL,
-                    service_id int(11) DEFAULT NULL,
-                    worker_id int(11) DEFAULT NULL,
-                    location_id int(11) DEFAULT NULL,
-                    rating tinyint(1) NOT NULL,
-                    comment text DEFAULT NULL,
-                    created datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    PRIMARY KEY (id),
-                    KEY feedback_user (user_id),
-                    KEY feedback_email (customer_email),
-                    KEY feedback_app (appointment_id)
-                ) {$charset_collate}"
-            );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange
+            $sql = "CREATE TABLE {$feedback_table} (
+                id int(11) NOT NULL AUTO_INCREMENT,
+                appointment_id int(11) DEFAULT NULL,
+                user_id int(11) DEFAULT NULL,
+                customer_email varchar(255) DEFAULT NULL,
+                customer_name varchar(255) DEFAULT NULL,
+                service_id int(11) DEFAULT NULL,
+                worker_id int(11) DEFAULT NULL,
+                location_id int(11) DEFAULT NULL,
+                rating tinyint(1) NOT NULL,
+                comment text DEFAULT NULL,
+                created datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (id),
+                KEY feedback_user (user_id),
+                KEY feedback_email (customer_email),
+                KEY feedback_app (appointment_id)
+            ) {$charset_collate};";
+
+            require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+            dbDelta($sql);
         }
 
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -1198,8 +1199,8 @@ class EAAdminPanel
         $offset   = ($paged - 1) * $per_page;
 
         // Stats summary
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        $stats = $wpdb->get_row("SELECT COUNT(*) AS total_count, COALESCE(AVG(rating), 0) AS avg_rating FROM {$feedback_table}");
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $stats = $wpdb->get_row("SELECT COUNT(*) AS total_count, COALESCE(AVG(rating), 0) AS avg_rating FROM {$wpdb->prefix}ea_feedback");
 
         $where_clauses = array();
         $where_args    = array();
@@ -1221,12 +1222,12 @@ class EAAdminPanel
             LEFT JOIN {$wpdb->prefix}ea_staff w ON w.id = f.worker_id
             LEFT JOIN {$wpdb->prefix}ea_locations l ON l.id = f.location_id";
 
-        $count_sql = "SELECT COUNT(*) FROM {$feedback_table} f {$joins_sql} {$where_sql}";
+        $count_sql = "SELECT COUNT(*) FROM {$wpdb->prefix}ea_feedback f {$joins_sql} {$where_sql}";
         if (!empty($where_args)) {
             // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
             $count_sql = $wpdb->prepare($count_sql, $where_args);
         }
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
         $filtered_total = (int) $wpdb->get_var($count_sql);
         $total_pages    = max(1, (int) ceil($filtered_total / $per_page));
         if ($paged > $total_pages) {
@@ -1235,13 +1236,13 @@ class EAAdminPanel
         }
 
         $list_sql = "SELECT f.*, s.name AS service_name, w.name AS worker_name, l.name AS location_name
-            FROM {$feedback_table} f
+            FROM {$wpdb->prefix}ea_feedback f
             {$joins_sql}
             {$where_sql}
             ORDER BY {$order_column} {$sort_dir}
             LIMIT %d OFFSET %d";
         $query_args = array_merge($where_args, array($per_page, $offset));
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
         $rows = $wpdb->get_results($wpdb->prepare($list_sql, $query_args));
 
         $is_enabled    = ((string) $this->options->get_option_value('feedback.enabled', '0') === '1');

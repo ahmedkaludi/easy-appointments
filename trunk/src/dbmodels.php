@@ -508,11 +508,12 @@ class EADBModels
         $current_date = current_time('Y-m-d');
         if ($multi_service_count > 1) {
             // Require workers/locations with active connections for ALL selected services
-            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
             $query = $this->wpdb->prepare(
                 "SELECT {$options['next']} FROM $table_name WHERE is_working=1 AND (day_to IS NULL OR CAST(day_to AS CHAR) = '' OR CAST(day_to AS CHAR) = '0000-00-00' OR day_to >= %s)$vars GROUP BY {$options['next']} HAVING COUNT(DISTINCT service) = %d",
                 array_merge(array($current_date), $values, array($multi_service_count))
             );
+            // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
         } else {
             // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
             $query = $this->wpdb->prepare( "SELECT DISTINCT {$options['next']} FROM $table_name WHERE is_working=1 AND (day_to IS NULL OR CAST(day_to AS CHAR) = '' OR CAST(day_to AS CHAR) = '0000-00-00' OR day_to >= %s)$vars", array_merge(array($current_date), $values) );

@@ -588,7 +588,9 @@ class Easy_EA_Frontend
     {
         $settings['trans.file-uploading']    = __('Uploading file...', 'easy-appointments');
         $settings['trans.file-upload-error'] = __('File upload failed. Please try again.', 'easy-appointments');
+        /* translators: %s: comma-separated list of allowed file extensions */
         $settings['trans.file-invalid-type'] = __('Invalid file type. Allowed: %s', 'easy-appointments');
+        /* translators: %s: maximum allowed file size in megabytes */
         $settings['trans.file-too-large']    = __('File is too large. Maximum allowed size: %s MB', 'easy-appointments');
         $settings['trans.file-remove']       = __('Remove', 'easy-appointments');
         $settings['trans.file-wait-upload']  = __('Please wait for file upload to finish.', 'easy-appointments');

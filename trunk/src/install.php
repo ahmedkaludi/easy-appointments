@@ -282,9 +282,11 @@ class EAInstallTools
      */
     protected function maybe_add_column($table_name, $column_name, $column_definition)
     {
+        $wpdb = $this->wpdb;
+
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        $exists = $this->wpdb->get_var(
-            $this->wpdb->prepare(
+        $exists = $wpdb->get_var(
+            $wpdb->prepare(
                 "SELECT COUNT(*)
                  FROM information_schema.COLUMNS
                  WHERE TABLE_SCHEMA = DATABASE()
@@ -299,8 +301,8 @@ class EAInstallTools
             return;
         }
 
-        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        @$this->wpdb->query("ALTER TABLE {$table_name} ADD COLUMN {$column_name} {$column_definition}");
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
+        @$wpdb->query("ALTER TABLE {$table_name} ADD COLUMN {$column_name} {$column_definition}");
     }
 
 
@@ -715,14 +717,15 @@ class EAInstallTools
             return;
         }
 
-        $table_name = $this->wpdb->prefix . 'ea_meta_fields';
+        $wpdb = $this->wpdb;
+        $table_name = $wpdb->prefix . 'ea_meta_fields';
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        if ($this->wpdb->get_var($this->wpdb->prepare('SHOW TABLES LIKE %s', $table_name)) !== $table_name) {
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table_name)) !== $table_name) {
             return;
         }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        $count = (int) $this->wpdb->get_var("SELECT COUNT(*) FROM {$table_name}");
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $count = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}ea_meta_fields");
         if ($count === 0) {
             foreach ($this->migrateFormFields() as $row) {
                 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery

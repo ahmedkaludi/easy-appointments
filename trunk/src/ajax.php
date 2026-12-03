@@ -2270,29 +2270,28 @@ class EAAjax
         }
 
         global $wpdb;
-        $table_name = $wpdb->prefix . 'ea_feedback';
         $charset_collate = $wpdb->get_charset_collate();
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        $wpdb->query(
-            "CREATE TABLE IF NOT EXISTS {$table_name} (
-                id int(11) NOT NULL AUTO_INCREMENT,
-                appointment_id int(11) DEFAULT NULL,
-                user_id int(11) DEFAULT NULL,
-                customer_email varchar(255) DEFAULT NULL,
-                customer_name varchar(255) DEFAULT NULL,
-                service_id int(11) DEFAULT NULL,
-                worker_id int(11) DEFAULT NULL,
-                location_id int(11) DEFAULT NULL,
-                rating tinyint(1) NOT NULL,
-                comment text DEFAULT NULL,
-                created datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY (id),
-                KEY feedback_user (user_id),
-                KEY feedback_email (customer_email),
-                KEY feedback_app (appointment_id)
-            ) {$charset_collate}"
-        );
+        $sql = "CREATE TABLE {$wpdb->prefix}ea_feedback (
+            id int(11) NOT NULL AUTO_INCREMENT,
+            appointment_id int(11) DEFAULT NULL,
+            user_id int(11) DEFAULT NULL,
+            customer_email varchar(255) DEFAULT NULL,
+            customer_name varchar(255) DEFAULT NULL,
+            service_id int(11) DEFAULT NULL,
+            worker_id int(11) DEFAULT NULL,
+            location_id int(11) DEFAULT NULL,
+            rating tinyint(1) NOT NULL,
+            comment text DEFAULT NULL,
+            created datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            KEY feedback_user (user_id),
+            KEY feedback_email (customer_email),
+            KEY feedback_app (appointment_id)
+        ) {$charset_collate};";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta($sql);
 
         update_option('ea_feedback_table_ready', '1');
     }
@@ -2309,15 +2308,14 @@ class EAAjax
         $this->ensure_feedback_table_exists();
 
         global $wpdb;
-        $table_name = $wpdb->prefix . 'ea_feedback';
         $uid = (int) $user_id;
         $norm_email = strtolower(trim((string) $email));
 
         if ($uid > 0 && $norm_email !== '') {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             $count = (int) $wpdb->get_var(
                 $wpdb->prepare(
-                    "SELECT COUNT(*) FROM {$table_name} WHERE user_id = %d OR LOWER(customer_email) = %s",
+                    "SELECT COUNT(*) FROM {$wpdb->prefix}ea_feedback WHERE user_id = %d OR LOWER(customer_email) = %s",
                     $uid,
                     $norm_email
                 )
@@ -2326,17 +2324,17 @@ class EAAjax
         }
 
         if ($uid > 0) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             $count = (int) $wpdb->get_var(
-                $wpdb->prepare("SELECT COUNT(*) FROM {$table_name} WHERE user_id = %d", $uid)
+                $wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ea_feedback WHERE user_id = %d", $uid)
             );
             return $count > 0;
         }
 
         if ($norm_email !== '') {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             $count = (int) $wpdb->get_var(
-                $wpdb->prepare("SELECT COUNT(*) FROM {$table_name} WHERE LOWER(customer_email) = %s", $norm_email)
+                $wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ea_feedback WHERE LOWER(customer_email) = %s", $norm_email)
             );
             return $count > 0;
         }
@@ -2419,18 +2417,14 @@ class EAAjax
             $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Customer feedback is disabled', 'easy-appointments'))));
         }
 
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce already validated above
+        // phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended -- nonce already validated above
         $app_id   = isset($_POST['appointment_id']) ? absint(wp_unslash($_POST['appointment_id'])) : (isset($_GET['appointment_id']) ? absint(wp_unslash($_GET['appointment_id'])) : 0);
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing
         $token    = isset($_POST['feedback_token']) ? sanitize_text_field(wp_unslash($_POST['feedback_token'])) : (isset($_GET['feedback_token']) ? sanitize_text_field(wp_unslash($_GET['feedback_token'])) : '');
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing
         $fb_email = isset($_POST['feedback_email']) ? strtolower(trim(sanitize_email(wp_unslash($_POST['feedback_email'])))) : (isset($_GET['feedback_email']) ? strtolower(trim(sanitize_email(wp_unslash($_GET['feedback_email'])))) : '');
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing
         $fb_name  = isset($_POST['feedback_name']) ? sanitize_text_field(wp_unslash($_POST['feedback_name'])) : (isset($_GET['feedback_name']) ? sanitize_text_field(wp_unslash($_GET['feedback_name'])) : '');
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing
         $rating   = isset($_POST['rating']) ? intval(wp_unslash($_POST['rating'])) : (isset($_GET['rating']) ? intval(wp_unslash($_GET['rating'])) : 0);
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing
         $comment  = isset($_POST['comment']) ? sanitize_textarea_field(wp_unslash($_POST['comment'])) : (isset($_GET['comment']) ? sanitize_textarea_field(wp_unslash($_GET['comment'])) : '');
+        // phpcs:enable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended
 
         $expected_token = wp_hash('ea_feedback_' . $app_id . '|' . $fb_email . '|' . $fb_name);
         if ($app_id <= 0 || empty($token) || !hash_equals($expected_token, $token)) {
@@ -2459,6 +2453,7 @@ class EAAjax
         $this->ensure_feedback_table_exists();
 
         global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
         $inserted = $wpdb->insert(
             $wpdb->prefix . 'ea_feedback',
             array(
@@ -2518,17 +2513,16 @@ class EAAjax
 
         $this->ensure_feedback_table_exists();
         global $wpdb;
-        $table_name   = $wpdb->prefix . 'ea_feedback';
         $placeholders = implode(',', array_fill(0, count($ids), '%d'));
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.NotPrepared
-        $deleted = $wpdb->query($wpdb->prepare("DELETE FROM {$table_name} WHERE id IN ({$placeholders})", ...$ids));
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.NotPrepared
+        $deleted = $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}ea_feedback WHERE id IN ({$placeholders})", ...$ids));
         if ($deleted === false) {
             wp_send_json_error(array('message' => esc_html__('Failed to delete feedback', 'easy-appointments')), 500);
         }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        $stats = $wpdb->get_row("SELECT COUNT(*) AS total_count, COALESCE(AVG(rating), 0) AS avg_rating FROM {$table_name}");
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $stats = $wpdb->get_row("SELECT COUNT(*) AS total_count, COALESCE(AVG(rating), 0) AS avg_rating FROM {$wpdb->prefix}ea_feedback");
 
         wp_send_json_success(array(
             'deleted'     => true,
@@ -2574,10 +2568,9 @@ class EAAjax
         // Abandon any sibling multi-service reservations in the same group
         if (!empty($appointment['recurrence_id']) && strpos($appointment['recurrence_id'], 'ms_') === 0) {
             global $wpdb;
-            $table_a = $wpdb->prefix . 'ea_appointments';
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             $siblings = $wpdb->get_results(
-                $wpdb->prepare("SELECT * FROM {$table_a} WHERE recurrence_id = %s AND id <> %d", $appointment['recurrence_id'], $appointment['id']),
+                $wpdb->prepare("SELECT * FROM {$wpdb->prefix}ea_appointments WHERE recurrence_id = %s AND id <> %d", $appointment['recurrence_id'], $appointment['id']),
                 ARRAY_A
             );
             foreach ($siblings as $sibling) {
@@ -4262,12 +4255,20 @@ class EAAjax
             wp_send_json_error(array('message' => esc_html__('File field not found or disabled.', 'easy-appointments')), 400);
         }
 
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- validated by validate_nonce()
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- validated by validate_nonce()
         if (empty($_FILES['file']) || !is_array($_FILES['file']) || !isset($_FILES['file']['error'])) {
             wp_send_json_error(array('message' => esc_html__('No file was uploaded.', 'easy-appointments')), 400);
         }
 
-        $file = $_FILES['file'];
+        $file = array(
+            'name'     => isset($_FILES['file']['name']) ? sanitize_file_name(wp_unslash($_FILES['file']['name'])) : '',
+            'type'     => isset($_FILES['file']['type']) ? sanitize_mime_type(wp_unslash($_FILES['file']['type'])) : '',
+            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- server-generated tmp path validated via is_uploaded_file()
+            'tmp_name' => isset($_FILES['file']['tmp_name']) ? $_FILES['file']['tmp_name'] : '',
+            'error'    => isset($_FILES['file']['error']) ? (int) $_FILES['file']['error'] : UPLOAD_ERR_NO_FILE,
+            'size'     => isset($_FILES['file']['size']) ? (int) $_FILES['file']['size'] : 0,
+        );
+        // phpcs:enable WordPress.Security.NonceVerification.Missing
         $upload_error = (int) $file['error'];
         if ($upload_error !== UPLOAD_ERR_OK) {
             if ($upload_error === UPLOAD_ERR_INI_SIZE || $upload_error === UPLOAD_ERR_FORM_SIZE) {
