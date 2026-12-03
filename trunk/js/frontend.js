@@ -1601,7 +1601,8 @@
                     .prop('disabled', true)
                     .html('<span>' + (ea_settings['trans.booked'] || 'Booked') + '</span>');
                 jQuery('.ea-cancel, #ea-service-description, .ea-service-description, .ea-service-description-wrap').hide();
-                plugin.$element.find('.ea-cancel, #ea-service-description, .ea-service-description, .ea-service-description-wrap').empty().hide();
+                plugin.$element.find('.ea-cancel').hide();
+                plugin.$element.find('#ea-service-description, .ea-service-description, .ea-service-description-wrap').empty().hide();
                 plugin.$element.find('#paypal-button').hide();
 
                 if (ea_settings['show.display_thankyou_note'] == 1) {                    
