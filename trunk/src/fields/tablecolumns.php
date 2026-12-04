@@ -182,6 +182,7 @@ class EATableColumns
             'hide.decimal_in_price',
             'rtl',
             'save_form_content',
+            'form_storage_key',
             'scroll_off',
             'show.iagree',
             'show.display_thankyou_note',

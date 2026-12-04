@@ -1588,7 +1588,7 @@
             }
 
             // load data from local storage
-            var options = JSON.parse(localStorage.getItem('ea-form-options'));
+            var options = JSON.parse(localStorage.getItem(ea_settings['form_storage_key'] || 'ea-form-options'));
 
             if (options === null) {
                 options = {};
@@ -1617,7 +1617,7 @@
          */
         storeFormData: function (options) {
             if (typeof localStorage !== 'undefined') {
-                localStorage.setItem('ea-form-options', JSON.stringify(options));
+                localStorage.setItem(ea_settings['form_storage_key'] || 'ea-form-options', JSON.stringify(options));
             }
         },
 
