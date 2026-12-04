@@ -281,6 +281,17 @@ class EADBModels
             $data['token'] = wp_generate_password(32, false);
         }
 
+        // An appointment that ends at or past midnight (e.g. 23:00 + 60 min => end "00:00") must end on
+        // the next day. With end_date equal to date, Logic::remove_reserved_slots() sees it as ending
+        // before it starts, so the slot is not removed and can be booked again (double booking).
+        if ($table_name === 'ea_appointments' && !empty($data['date']) && !empty($data['start']) && !empty($data['end'])) {
+            $end_date = empty($data['end_date']) ? $data['date'] : $data['end_date'];
+
+            if ($end_date === $data['date'] && strtotime($data['end']) <= strtotime($data['start'])) {
+                $data['end_date'] = gmdate('Y-m-d', strtotime($data['date'] . ' +1 day'));
+            }
+        }
+
         // strip out fields that are not mapped inside table
         $this->table_columns->clear_data($table_name, $data);
 
