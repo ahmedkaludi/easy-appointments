@@ -900,6 +900,7 @@ class Easy_EA_Frontend
         unset($settings['captcha.secret-key']);
 
         $settings['check'] = wp_create_nonce('ea-bootstrap-form');
+        $settings['form_storage_key'] = $this->get_form_storage_key();
 
         $is_new_ui = class_exists('EA_UI_Switcher') && EA_UI_Switcher::is_new_ui();
         $settings['ea_new_ui'] = $is_new_ui ? '1' : '0';
@@ -1319,6 +1320,24 @@ class Easy_EA_Frontend
 
             }
         }
+    }
+
+    /**
+     * localStorage key for the remembered form values (save_form_content). The key is bound to
+     * the logged-in user, so values entered by one user are never restored into the booking
+     * form of another user in the same browser (e.g. a shared computer).
+     *
+     * @return string
+     */
+    private function get_form_storage_key()
+    {
+        $user_id = get_current_user_id();
+
+        if (empty($user_id)) {
+            return 'ea-form-options';
+        }
+
+        return 'ea-form-options-' . substr(wp_hash('ea-form-options-' . $user_id), 0, 12);
     }
 
     /**
