@@ -65,6 +65,25 @@ class EALogic
      * @param  int $block_before
      * @return array Array of free times
      */
+    /**
+     * End of working hours as a timestamp. "23:59", "23:59:59" (the usual way to enter "until
+     * the end of the day") and "24:00" all mean midnight, so a slot that ends at midnight
+     * (e.g. 23:00-24:00) is still offered.
+     *
+     * @param string $time_to
+     * @return int
+     */
+    private function working_hours_end($time_to)
+    {
+        $hhmm = substr((string) $time_to, 0, 5);
+
+        if ($hhmm === '23:59' || $hhmm === '24:00') {
+            return strtotime('tomorrow');
+        }
+
+        return strtotime($time_to);
+    }
+
     public function oldget_open_slots(
         $location = null,
         $service = null,
@@ -119,7 +138,7 @@ class EALogic
             }
 
             // upper time 20:00;
-            $upper_time = strtotime($working_day->time_to);
+            $upper_time = $this->working_hours_end($working_day->time_to);
 
             $counter = 0;
 
@@ -257,7 +276,7 @@ class EALogic
                 }
             }
 
-            $upper_time = strtotime($working_day->time_to);
+            $upper_time = $this->working_hours_end($working_day->time_to);
             $counter = 0;
 
             while (true) {
@@ -345,7 +364,7 @@ class EALogic
         foreach ($closed_days as $working_day) {
 
             $lower_time = strtotime($working_day->time_from);
-            $upper_time = strtotime($working_day->time_to);
+            $upper_time = $this->working_hours_end($working_day->time_to);
 
             $counter = 0;
 
