@@ -34,6 +34,11 @@ class EA_Daily_Schedule_New_UI
     const REST_NONCE_ACTION = 'wp_rest';
 
     /**
+     * Nonce action used for appointment status changes (ea_change_appointment_status).
+     */
+    const AJAX_NONCE_ACTION = 'ea_ajax_check_nonce';
+
+    /**
      * Flag used by enqueue_assets() to know we are on our own page.
      *
      * @var bool
@@ -183,6 +188,7 @@ class EA_Daily_Schedule_New_UI
 
         return array(
             'ajaxUrl'          => admin_url('admin-ajax.php'),
+            'nonce'            => wp_create_nonce(self::AJAX_NONCE_ACTION),
             'restNonce'        => wp_create_nonce(self::REST_NONCE_ACTION),
             'dateFormat'       => $cache['date_format'],
             'timeFormat'       => $cache['time_format'],

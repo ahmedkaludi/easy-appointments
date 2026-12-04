@@ -62,6 +62,12 @@ class EA_Appointments_New_UI
     const EXPORT_NONCE_ACTION = 'ea_export_excel_nonce';
 
     /**
+     * Nonce action used for single-appointment status changes
+     * (ea_change_appointment_status).
+     */
+    const AJAX_NONCE_ACTION = 'ea_ajax_check_nonce';
+
+    /**
      * Flag used by enqueue_assets() to know we are on our own page.
      *
      * @var bool
@@ -195,6 +201,7 @@ class EA_Appointments_New_UI
 
         return array(
             'ajaxUrl'          => admin_url('admin-ajax.php'),
+            'nonce'            => wp_create_nonce(self::AJAX_NONCE_ACTION),
             'restNonce'        => wp_create_nonce(self::REST_NONCE_ACTION),
             'bulkNonce'        => wp_create_nonce(self::BULK_NONCE_ACTION),
             'exportNonce'      => wp_create_nonce(self::EXPORT_NONCE_ACTION),

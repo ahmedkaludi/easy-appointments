@@ -773,19 +773,27 @@
             var self = this;
             var id = this.model.get('id');
             jQuery.ajax({
-                url: ajaxurl,
+                url: (typeof ea_obj !== 'undefined' && ea_obj.ajax_url) ? ea_obj.ajax_url : ajaxurl,
                 type: 'POST',
                 data: {
                     action: 'ea_change_appointment_status',
                     id: id,
                     status: newStatus,
-                    _wpnonce: (window.wpApiSettings && window.wpApiSettings.nonce) ? window.wpApiSettings.nonce : (typeof eaData !== 'undefined' ? eaData.nonce : '')
+                    _wpnonce: (typeof ea_obj !== 'undefined' && ea_obj.ea_security_nonce) ? ea_obj.ea_security_nonce : ((typeof eaData !== 'undefined' && eaData.nonce) ? eaData.nonce : '')
                 },
                 success: function(res) {
                     if (res && res.success) {
                         self.model.set('status', newStatus);
                         self.render();
+                    } else if (res && res.data && res.data.message) {
+                        alert(res.data.message);
                     }
+                },
+                error: function(xhr) {
+                    var msg = (xhr && xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message)
+                        ? xhr.responseJSON.data.message
+                        : (ea_settings['trans.error-refresh'] || 'Error, try refresh again.');
+                    alert(msg);
                 }
             });
         },

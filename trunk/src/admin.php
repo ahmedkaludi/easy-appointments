@@ -637,14 +637,24 @@ class EAAdminPanel
         wp_enqueue_style('jquery-chosen');
         wp_enqueue_style('ea-admin-fonts-css');
 
-        $object_name = array(
-            'ajax_url'                  => admin_url( 'admin-ajax.php' ),
-            'ea_security_nonce'   => wp_create_nonce('ea_ajax_check_nonce'),
-        );
-        $object_name = apply_filters('easy_ea_localize_filter',$object_name,'ea_obj');
-        
-        wp_localize_script('ea-settings', 'ea_obj', $object_name);
+        $this->localize_ea_obj('ea-settings');
         // style editor
+    }
+
+    /**
+     * Localize shared AJAX URL and security nonce onto an admin script handle.
+     *
+     * @param string $handle Script handle.
+     */
+    protected function localize_ea_obj($handle)
+    {
+        $object_name = array(
+            'ajax_url'          => admin_url( 'admin-ajax.php' ),
+            'ea_security_nonce' => wp_create_nonce('ea_ajax_check_nonce'),
+        );
+        $object_name = apply_filters('easy_ea_localize_filter', $object_name, 'ea_obj');
+
+        wp_localize_script($handle, 'ea_obj', $object_name);
     }
 
     /**
@@ -659,6 +669,7 @@ class EAAdminPanel
         }
 
         wp_enqueue_script('ea-appointments');
+        $this->localize_ea_obj('ea-appointments');
         wp_enqueue_style('ea-admin-css');
         wp_enqueue_style('jquery-style');
         wp_enqueue_style('time-picker');
@@ -676,6 +687,7 @@ class EAAdminPanel
         }
 
         wp_enqueue_script('ea-appointments');
+        $this->localize_ea_obj('ea-appointments');
         wp_enqueue_style('ea-admin-css');
         wp_enqueue_style('jquery-style');
         wp_enqueue_style('time-picker');
