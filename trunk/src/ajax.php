@@ -4770,28 +4770,81 @@ class EAAjax
             }
         }
 
-        // set end data
-        $service = $this->models->get_row('ea_services', $app_data['service']);
-        $end_time = strtotime("{$data['start']} + {$service->duration} minute");
-        $app_data['end'] = gmdate('H:i', $end_time);
-
         $is_exempt = (isset($app_data['status']) && in_array($app_data['status'], array('canceled', 'abandoned'), true));
 
+        $old_appointment = null;
         $is_existing_past_appointment = false;
-        if ($this->type === 'UPDATE' && !empty($app_data['id'])) {
-            $old_appointment = $this->models->get_row($table, $app_data['id'], ARRAY_A);
-            if ($old_appointment) {
-                // If date and start time did not change, editing existing past appointment is allowed
-                if (isset($app_data['date']) && isset($app_data['start']) && $old_appointment['date'] === $app_data['date'] && $old_appointment['start'] === $app_data['start']) {
-                    $is_existing_past_appointment = true;
-                }
+        if ($this->type === 'UPDATE') {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce verified by caller (ajax_appointment).
+            $update_id = !empty($app_data['id']) ? (int) $app_data['id'] : (isset($_REQUEST['id']) ? (int) $_REQUEST['id'] : 0);
+            if ($update_id > 0) {
+                $app_data['id'] = $update_id;
+                $old_appointment = $this->models->get_row($table, $update_id, ARRAY_A);
+            }
 
-                // If status is being changed to abandoned or canceled, always preserve original date/time
-                if ($is_exempt) {
-                    $app_data['date']     = $old_appointment['date'];
-                    $app_data['end_date'] = $old_appointment['end_date'];
-                    $app_data['start']    = $old_appointment['start'];
-                    $app_data['end']      = $old_appointment['end'];
+            if (!$old_appointment) {
+                $this->send_err_json_result(
+                    wp_json_encode(array(
+                        'err'     => true,
+                        'message' => __('Appointment not found.', 'easy-appointments'),
+                    ))
+                );
+            }
+
+            // Preserve existing relational/scheduling values if client omitted them or sent null/empty (e.g. expired connection).
+            foreach (array('location', 'service', 'worker', 'date', 'end_date', 'start') as $preserve_key) {
+                if (!isset($app_data[$preserve_key]) || $app_data[$preserve_key] === '' || $app_data[$preserve_key] === null) {
+                    $app_data[$preserve_key] = $old_appointment[$preserve_key];
+                }
+            }
+
+            // If date and start time did not change, editing existing past appointment is allowed
+            if (
+                isset($app_data['date'], $app_data['start']) &&
+                $old_appointment['date'] === $app_data['date'] &&
+                substr((string) $old_appointment['start'], 0, 5) === substr((string) $app_data['start'], 0, 5)
+            ) {
+                $is_existing_past_appointment = true;
+            }
+
+            // If status is being changed to abandoned or canceled, always preserve original date/time
+            if ($is_exempt) {
+                $app_data['date']     = $old_appointment['date'];
+                $app_data['end_date'] = $old_appointment['end_date'];
+                $app_data['start']    = $old_appointment['start'];
+                $app_data['end']      = $old_appointment['end'];
+            }
+        }
+
+        if (in_array($this->type, array('NEW', 'UPDATE'), true)) {
+            if (empty($app_data['location']) || empty($app_data['service']) || empty($app_data['worker'])) {
+                $this->send_err_json_result(
+                    wp_json_encode(array(
+                        'err'     => true,
+                        'message' => __('Location, service, and worker are required.', 'easy-appointments'),
+                    ))
+                );
+            }
+
+            if (
+                $this->type === 'UPDATE' &&
+                $old_appointment &&
+                (
+                    $is_exempt ||
+                    (
+                        (string) $app_data['service'] === (string) $old_appointment['service'] &&
+                        substr((string) $app_data['start'], 0, 5) === substr((string) $old_appointment['start'], 0, 5)
+                    )
+                )
+            ) {
+                $app_data['end'] = $old_appointment['end'];
+            } else {
+                $service = $this->models->get_row('ea_services', (int) $app_data['service']);
+                if ($service && isset($service->duration) && !empty($app_data['start'])) {
+                    $end_time = strtotime("{$app_data['start']} + {$service->duration} minute");
+                    if ($end_time !== false) {
+                        $app_data['end'] = gmdate('H:i', $end_time);
+                    }
                 }
             }
         }
@@ -4839,17 +4892,26 @@ class EAAjax
                 $response = $this->models->get_row($table, $id);
                 break;
             case 'UPDATE':
-                $old_appointment = $this->models->get_row($table, $app_data['id'], ARRAY_A);
                 $old_status = isset($old_appointment['status']) ? $old_appointment['status'] : '';
                 $new_status = isset($app_data['status']) ? $app_data['status'] : '';
 
                 $response = $this->models->replace($table, $app_data, true);
+                if ($response === false) {
+                    $this->send_err_json_result(
+                        wp_json_encode(array(
+                            'err'     => true,
+                            'message' => __('Failed to update appointment.', 'easy-appointments'),
+                        ))
+                    );
+                }
 
-                $this->models->delete($fields, array('app_id' => $app_data['id']), true);
+                if (!empty($meta_data)) {
+                    $this->models->delete($fields, array('app_id' => $app_data['id']), true);
 
-                foreach ($meta_data as $value) {
-                    $value['app_id'] = $app_data['id'];
-                    $this->models->replace($fields, $value, true, true);
+                    foreach ($meta_data as $value) {
+                        $value['app_id'] = $app_data['id'];
+                        $this->models->replace($fields, $value, true, true);
+                    }
                 }
 
                 // edit app
@@ -4865,12 +4927,21 @@ class EAAjax
 
                 $updated_appointment = $this->models->get_row($table, $app_data['id']);
                 if ($updated_appointment) {
+                    $app_meta_rows = $this->models->get_fields_for_apps(array((int) $app_data['id']));
+                    if (is_array($app_meta_rows)) {
+                        foreach ($app_meta_rows as $f) {
+                            $updated_appointment->{$f->slug} = $f->value;
+                        }
+                    }
                     $response = $updated_appointment;
                 }
 
                 break;
             case 'NEW':
                 $response = $this->models->replace($table, $app_data, true);
+                if ($response === false) {
+                    break;
+                }
                 foreach ($meta_data as $value) {
                     $value['app_id'] = $response->id;
                     $this->models->replace($fields, $value, true, true);

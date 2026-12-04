@@ -846,6 +846,13 @@
                 }
             });
 
+            var preserveService = (!this.model.isNew() && String(this.model.get('location') || '') === String(location))
+                ? String(this.model.get('service') || '')
+                : '';
+            var preserveWorker = (!this.model.isNew() && String(this.model.get('location') || '') === String(location))
+                ? String(this.model.get('worker') || '')
+                : '';
+
             this.$el.find('#ea-input-services').children().each(function(index, element) {
                 var value = jQuery(element).attr('value');
 
@@ -853,7 +860,7 @@
                     return;
                 }
 
-                if (_.indexOf(services, value) === -1 ) {
+                if (_.indexOf(services, value) === -1 && (!preserveService || String(value) !== preserveService)) {
                     jQuery(element).prop('disabled', true).hide();
                 }
             });
@@ -865,7 +872,7 @@
                     return;
                 }
 
-                if (_.indexOf(workers, value) === -1 ) {
+                if (_.indexOf(workers, value) === -1 && (!preserveWorker || String(value) !== preserveWorker)) {
                     jQuery(element).prop('disabled', true).hide();
                 }
             });
@@ -888,6 +895,12 @@
                 }
             });
 
+            var preserveWorker = (
+                !this.model.isNew() &&
+                String(this.model.get('location') || '') === String(location) &&
+                String(this.model.get('service') || '') === String(service)
+            ) ? String(this.model.get('worker') || '') : '';
+
             this.$el.find('#ea-input-workers').children().each(function(index, element) {
                 var value = jQuery(element).attr('value');
 
@@ -895,7 +908,7 @@
                     return;
                 }
 
-                if (_.indexOf(workers, value) === -1 ) {
+                if (_.indexOf(workers, value) === -1 && (!preserveWorker || String(value) !== preserveWorker)) {
                     jQuery(element).prop('disabled', true).hide();
                 }
             });
@@ -1048,7 +1061,12 @@
                     }
                 } else {
                     if (!$(elem).is(':disabled')) {
-                        appointment.set($elem.data('prop'), $elem.val());
+                        var propName = $elem.data('prop');
+                        var propVal = $elem.val();
+                        if (!appointment.isNew() && (propName === 'location' || propName === 'service' || propName === 'worker') && (propVal === null || propVal === '')) {
+                            return;
+                        }
+                        appointment.set(propName, propVal);
                     }
                 }
 

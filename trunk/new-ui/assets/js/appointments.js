@@ -52,6 +52,7 @@
         var editingId = null; // null = creating a new appointment
         var editingStart = null;
         var editingDate = null;
+        var editingCombo = null;
         var dateManuallyChanged = false;
         var cloningFrom = null;
 
@@ -182,7 +183,7 @@
          * The connections array contains only is_working=1 rows (returned by
          * get_connections_combinations). IDs are stored as strings from the server.
          */
-        function cascadeSelects($location, $service, $worker) {
+        function cascadeSelects($location, $service, $worker, preserveCombo) {
             var locationVal = String($location.val() || '');
             var serviceVal  = String($service.val()  || '');
             var workerVal   = String($worker.val()   || '');
@@ -216,6 +217,10 @@
                     }
                 }
             });
+
+            if (preserveCombo && locationVal === preserveCombo.location && preserveCombo.service !== '' && $.inArray(preserveCombo.service, allowedServices) === -1) {
+                allowedServices.push(preserveCombo.service);
+            }
 
             // Hide services not in allowedServices
             $service.children().each(function () {
@@ -251,6 +256,16 @@
                     }
                 });
                 allowedWorkers = allowedWorkersForCombo;
+            }
+
+            if (
+                preserveCombo &&
+                locationVal === preserveCombo.location &&
+                (serviceVal === '' || serviceVal === preserveCombo.service) &&
+                preserveCombo.worker !== '' &&
+                $.inArray(preserveCombo.worker, allowedWorkers) === -1
+            ) {
+                allowedWorkers.push(preserveCombo.worker);
             }
 
             // Hide workers not in allowedWorkers
@@ -960,6 +975,11 @@
             editingId = isClone ? null : (row.id || null);
             editingStart = isClone ? null : (row.start || null);
             editingDate = isClone ? null : (row.date || null);
+            editingCombo = editingId ? {
+                location: String(row.location || ''),
+                service: String(row.service || ''),
+                worker: String(row.worker || '')
+            } : null;
             dateManuallyChanged = false;
             cloningFrom = isClone ? row.id : null;
 
@@ -1035,7 +1055,7 @@
 
             $('#ea-naui-input-time').empty().prop('disabled', true);
 
-            cascadeSelects($('#ea-naui-input-location'), $('#ea-naui-input-service'), $('#ea-naui-input-worker'));
+            cascadeSelects($('#ea-naui-input-location'), $('#ea-naui-input-service'), $('#ea-naui-input-worker'), editingCombo);
 
             $drawer.addClass('is-open');
             $drawerOverlay.addClass('is-open');
@@ -1149,6 +1169,7 @@
             editingId = null;
             editingStart = null;
             editingDate = null;
+            editingCombo = null;
             dateManuallyChanged = false;
             cloningFrom = null;
         }
@@ -1321,13 +1342,13 @@
         $drawerOverlay.on('click', closeDrawer);
 
         $drawer.on('change', '#ea-naui-input-location', function () {
-            cascadeSelects($('#ea-naui-input-location'), $('#ea-naui-input-service'), $('#ea-naui-input-worker'));
+            cascadeSelects($('#ea-naui-input-location'), $('#ea-naui-input-service'), $('#ea-naui-input-worker'), editingCombo);
             $('#ea-naui-input-date').datepicker('refresh');
             refreshTimeSlots();
         });
 
         $drawer.on('change', '#ea-naui-input-service', function () {
-            cascadeSelects($('#ea-naui-input-location'), $('#ea-naui-input-service'), $('#ea-naui-input-worker'));
+            cascadeSelects($('#ea-naui-input-location'), $('#ea-naui-input-service'), $('#ea-naui-input-worker'), editingCombo);
 
             if (!editingId) {
                 var option = $(this).find(':selected');
