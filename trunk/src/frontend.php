@@ -630,6 +630,10 @@ class Easy_EA_Frontend
         $clean_settings['default_status_message'] = $default_status_message;
         $is_logged_in = is_user_logged_in();
         $clean_settings['is_user_logged_in'] = $is_logged_in ? 1 : 0;
+        $current_user_id = $is_logged_in ? get_current_user_id() : 0;
+        $clean_settings['form_storage_key'] = $current_user_id > 0
+            ? 'ea-form-options-u-' . substr(wp_hash('ea_form_storage_' . $current_user_id), 0, 12)
+            : 'ea-form-options-guest';
             
         $allow_customer_search = false;
 

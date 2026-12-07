@@ -984,7 +984,7 @@
                 }
 
                 // only load form if that option is not turned off
-                if (ea_settings['save_form_content'] !== '0') {
+                if (plugin.isSaveFormContentEnabled()) {
                     // load custom fields from localStorage
                     plugin.loadPreviousFormData(plugin.$element.find('form'));
                 }
@@ -2182,6 +2182,26 @@
             }));
         },
         /**
+         * Check whether save_form_content shortcode option is enabled.
+         */
+        isSaveFormContentEnabled: function () {
+            if (typeof ea_settings === 'undefined') {
+                return true;
+            }
+            var val = ea_settings['save_form_content'];
+            return val !== '0' && val !== 0 && val !== false && val !== 'false';
+        },
+
+        /**
+         * Return user-scoped localStorage key so form data never leaks across logged-in users.
+         */
+        getFormStorageKey: function () {
+            return (typeof ea_settings !== 'undefined' && ea_settings['form_storage_key'])
+                ? ea_settings['form_storage_key']
+                : 'ea-form-options-guest';
+        },
+
+        /**
          *
          * @param $form
          */
@@ -2191,27 +2211,50 @@
                 return;
             }
 
-            // load data from local storage
-            var options = JSON.parse(localStorage.getItem('ea-form-options'));
+            // Remove legacy global key that could contain another user's data on shared browsers.
+            try {
+                localStorage.removeItem('ea-form-options');
+            } catch (e) {}
 
-            if (options === null) {
+            var options = {};
+            try {
+                var raw = localStorage.getItem(this.getFormStorageKey());
+                var parsed = raw ? JSON.parse(raw) : null;
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                    options = parsed;
+                }
+            } catch (e) {
                 options = {};
             }
 
-            var params = this.getJsonFromUrl();
-            
-            if (options == null && params == null) {
-                return;
-            }
+            var params = this.getJsonFromUrl() || {};
+            var reservedKeys = { id: true, check: true, action: true, _cb: true, paypal_transaction_id: true };
 
-            // place values inside form fields
+            var findFieldsByName = function (key) {
+                return $form.find('input, select, textarea').filter(function () {
+                    return jQuery(this).attr('name') === key;
+                }).not('[type="file"], .ea-file-value');
+            };
+
+            // Restore only empty fields so server-mapped user profile values (EasyEAUserFieldMapper) are preserved.
             Object.keys(options).forEach(function (key) {
-                $form.find('[name="' + key + '"]').not('[type="file"], .ea-file-value').val(options[key]);
+                if (!key || reservedKeys[key]) {
+                    return;
+                }
+                findFieldsByName(key).each(function () {
+                    var $field = jQuery(this);
+                    if (jQuery.trim(String($field.val() || '')) === '') {
+                        $field.val(options[key]);
+                    }
+                });
             });
 
-            // place values inside form fields
+            // Explicit URL query params still populate matching fields.
             Object.keys(params).forEach(function (key) {
-                $form.find('[name="' + key + '"]').not('[type="file"], .ea-file-value').val(params[key]);
+                if (!key || reservedKeys[key]) {
+                    return;
+                }
+                findFieldsByName(key).val(params[key]);
             });
         },
 
@@ -2220,8 +2263,15 @@
          * @param options
          */
         storeFormData: function (options) {
-            if (typeof localStorage !== 'undefined') {
-                localStorage.setItem('ea-form-options', JSON.stringify(options));
+            if (!this.isSaveFormContentEnabled()) {
+                return;
+            }
+
+            if (typeof localStorage !== 'undefined' && options && typeof options === 'object') {
+                try {
+                    localStorage.removeItem('ea-form-options');
+                    localStorage.setItem(this.getFormStorageKey(), JSON.stringify(options));
+                } catch (e) {}
             }
         },
 
@@ -2278,10 +2328,16 @@
                 id: this.res_app,
                 check: ea_settings['check']
             };
+            var formSnapshot = {};
 
             this.$element.find('.custom-field').not('.dummy').each(function (index, element) {
-                var name = jQuery(element).attr('name');
-                options[name] = jQuery(element).val();
+                var $el = jQuery(element);
+                var name = $el.attr('name');
+                var value = $el.val();
+                options[name] = value;
+                if (name && name !== 'paypal_transaction_id' && !$el.is('[type="file"], .ea-file-value')) {
+                    formSnapshot[name] = value;
+                }
             });
 
             options.action = 'ea_final_appointment';
@@ -2289,8 +2345,8 @@
 
             var req = jQuery.get(ea_ajaxurl, options, function (response) {
                 plugin._isRetrying = false;
-                // store values from form
-                plugin.storeFormData(options);
+                // store user-entered form fields scoped to the current user
+                plugin.storeFormData(formSnapshot);
                 plugin.isSubmitting = false;
 
                 // Remove loader spinner, update button text to Booked, and hide cancel & wizard / sidebar nav buttons
@@ -2822,9 +2878,23 @@
             var query = location.search.substr(1);
             var result = {};
 
+            if (!query) {
+                return result;
+            }
+
             query.split("&").forEach(function(part) {
-                var item = part.split("=");
-                result[item[0]] = decodeURIComponent(item[1]);
+                if (!part) {
+                    return;
+                }
+                var eqIdx = part.indexOf("=");
+                if (eqIdx === -1) {
+                    return;
+                }
+                var key = decodeURIComponent(part.slice(0, eqIdx).replace(/\+/g, " "));
+                var val = decodeURIComponent(part.slice(eqIdx + 1).replace(/\+/g, " "));
+                if (key) {
+                    result[key] = val;
+                }
             });
 
             return result;
