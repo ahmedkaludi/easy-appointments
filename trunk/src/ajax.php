@@ -1311,7 +1311,7 @@ class EAAjax
         $slots = $this->filter_slots_by_vacation($slots, $worker, $date, $service);
 
         global $wpdb;
-        $day_of_week = gmdate('l', strtotime($date));
+        $day_of_week = gmdate('l', strtotime($date . ' UTC'));
         $time_now = current_time('timestamp', false);
         $block_time = $time_now + intval($block_time) * 60;
         $conn_service_id = $service;
@@ -1565,7 +1565,7 @@ class EAAjax
         foreach ($slots as $slot) {
             $slot_start = $slot['value']; // e.g. '10:00'
             if ($duration > 0) {
-                $slot_end = gmdate('H:i', strtotime($date . ' ' . $slot_start . " + {$duration} minutes"));
+                $slot_end = $this->compute_appointment_end_time($date, $slot_start, $duration);
             } else {
                 $slot_end = $slot_start;
             }
@@ -1608,7 +1608,7 @@ class EAAjax
                 $dur = $svc_row ? intval($svc_row->duration) : 0;
             }
             $s_end = $dur > 0
-                ? gmdate('H:i', strtotime($res_date . ' ' . $res_start . " + {$dur} minutes"))
+                ? $this->compute_appointment_end_time($res_date, $res_start, $dur)
                 : $res_start;
 
             if ($this->is_slot_in_vacation($res_worker, $res_date, $res_start, $s_end)) {
@@ -1691,8 +1691,7 @@ class EAAjax
                     continue;
                 }
 
-                $slot_end_time = strtotime($data['date'] . ' ' . $slot_start . " + {$duration} minutes");
-                $slot_end = gmdate('H:i', $slot_end_time);
+                $slot_end = $this->compute_appointment_end_time($data['date'], $slot_start, $duration);
 
                 $single_data = $data;
                 $single_data['start'] = $slot_start;
@@ -1729,11 +1728,11 @@ class EAAjax
             $service     = $this->models->get_row('ea_services', $data['service']);
             $slot_step   = isset($service->slot_step) ? intval($service->slot_step) : 30;
 
-            $start_ts = strtotime($data['date'] . ' ' . $data['start']);
-            $end_ts   = strtotime($data['date'] . ' ' . $data['end']);
+            $start_ts = strtotime($data['date'] . ' ' . $data['start'] . ' UTC');
+            $end_ts   = strtotime($data['date'] . ' ' . $data['end'] . ' UTC');
 
             if ($end_ts <= $start_ts) {
-                $end_ts = strtotime('+1 day', $end_ts);
+                $end_ts += 86400;
                 $data['end_date'] = gmdate('Y-m-d', $end_ts);
             }
 
@@ -1786,8 +1785,7 @@ class EAAjax
             $service = $this->models->get_row('ea_services', $data['service']);
             $data['price'] = $service->price;
 
-            $end_time = strtotime($data['start'] . " + {$service->duration} minutes");
-            $data['end'] = gmdate('H:i', $end_time);
+            $data['end'] = $this->compute_appointment_end_time($data['date'], $data['start'], $service->duration);
         }
 
         // store metadata
@@ -1883,7 +1881,7 @@ class EAAjax
         }
 
         $group_id     = 'ms_' . uniqid();
-        $cursor_ts    = strtotime($base['date'] . ' ' . $start_time);
+        $cursor_ts    = strtotime($base['date'] . ' ' . $start_time . ' UTC');
         $created_rows = array();
 
         foreach ($service_ids as $sid) {
@@ -1894,8 +1892,8 @@ class EAAjax
             }
 
             $seg_start  = gmdate('H:i', $cursor_ts);
+            $seg_end    = $this->compute_appointment_end_time($base['date'], $seg_start, (int) $svc->duration);
             $cursor_ts += ((int) $svc->duration * 60);
-            $seg_end    = gmdate('H:i', $cursor_ts);
 
             $seg_data = $base;
             $seg_data['id']            = null;
@@ -2017,7 +2015,7 @@ class EAAjax
             $data['location'], $data['service'], $data['worker'], $initial_date
         ));
 
-        $connection_end_date = isset($connection->day_to) ? strtotime($connection->day_to) : null;
+        $connection_end_date = isset($connection->day_to) ? strtotime($connection->day_to . ' UTC') : null;
 
         // If custom repeat range provided, use that
         if ($repeat_booking > 0 && $repeat_start_date) {
@@ -2031,9 +2029,9 @@ class EAAjax
 
         if ($repeat_end_date && $connection_end_date) {
             // Pick the earlier of the two
-            $repeat_end_ts = strtotime($repeat_end_date);            
+            $repeat_end_ts = strtotime($repeat_end_date . ' UTC');
             if ($repeat_end_ts < $connection_end_date) {
-                $connection_end_date = strtotime($repeat_end_date);
+                $connection_end_date = $repeat_end_ts;
             }
         }
 
@@ -2042,8 +2040,8 @@ class EAAjax
         $i = 0;
         while (true) {
             $offset_weeks = $i * max(1, $repeat_booking);
-            $current_date_ts = strtotime("+{$offset_weeks} weeks", strtotime($initial_date));
-            $current_end_date_ts = strtotime("+{$offset_weeks} weeks", strtotime($initial_end_date));
+            $current_date_ts = strtotime("+{$offset_weeks} weeks", strtotime($initial_date . ' UTC'));
+            $current_end_date_ts = strtotime("+{$offset_weeks} weeks", strtotime($initial_end_date . ' UTC'));
 
             if ($repeat_booking > 0 && $i > 0 && $connection_end_date && $current_date_ts > $connection_end_date) {
                 break;
@@ -2061,8 +2059,7 @@ class EAAjax
             }
 
             // Recalculate end time
-            $end_time = strtotime("{$data['start']} + {$service->duration} minutes");
-            $current_data['end'] = gmdate('H:i', $end_time);
+            $current_data['end'] = $this->compute_appointment_end_time($current_date, $data['start'], $service->duration);
 
             // Check if the slot is still available
             $open_slots = $this->logic->get_open_slots($data['location'], $data['service'], $data['worker'], $current_date, null, true, $block_time);
@@ -2849,9 +2846,9 @@ class EAAjax
 
         $time_format = $this->options->get_option_value('time_format', 'am-pm');
 
-        $date_ts        = strtotime($date);
+        $date_ts        = strtotime($date . ' UTC');
         $day_of_week    = gmdate('l', $date_ts);
-        $date_formatted = date_i18n('F j, Y (l)', $date_ts);
+        $date_formatted = date_i18n('F j, Y (l)', $date_ts, true);
 
         // Fetch services
         $services = $this->models->get_all_rows('ea_services', array(), $this->models->get_order_by_part('ea_services'));
@@ -3166,8 +3163,8 @@ class EAAjax
             $duration  = ($svc && !empty($svc->duration)) ? (int)$svc->duration : 30;
             $slot_step = ($svc && !empty($svc->slot_step)) ? (int)$svc->slot_step : $duration;
 
-            $start_sec = strtotime($conn->time_from);
-            $end_sec   = strtotime($conn->time_to);
+            $start_sec = $this->logic->parse_wall_time($conn->time_from);
+            $end_sec   = $this->logic->get_connection_upper_time($conn->time_to);
 
             $step_sec = $slot_step * 60;
             if ($step_sec <= 0) {
@@ -3194,8 +3191,8 @@ class EAAjax
         // If working slots are empty and no appointments exist, provide business hours (09:00 - 17:00)
         if (empty($working_slots) && empty($apps_by_time)) {
             $fallback_dur = (!empty($services) && !empty($services[0]->duration)) ? (int)$services[0]->duration : 30;
-            $cur = strtotime('09:00');
-            $end = strtotime('17:00');
+            $cur = $this->logic->parse_wall_time('09:00');
+            $end = $this->logic->parse_wall_time('17:00');
             while ($cur < $end) {
                 $t_key = gmdate('H:i', $cur);
                 $working_slots[$t_key] = array(
@@ -3270,7 +3267,7 @@ class EAAjax
                 $available_count++;
                 $w_info = isset($working_slots[$t]) ? $working_slots[$t] : array();
                 $dur = isset($w_info['duration']) ? $w_info['duration'] : 30;
-                $end_ts = strtotime($t) + ($dur * 60);
+                $end_ts = $this->logic->parse_wall_time($t) + ($dur * 60);
                 $end_t = gmdate('H:i', $end_ts);
 
                 $slots[] = array(
@@ -3350,7 +3347,10 @@ class EAAjax
         $service_row = $this->models->get_row('ea_services', $service_id);
         $duration    = ($service_row && !empty($service_row->duration)) ? (int)$service_row->duration : 30;
 
-        $end_time = gmdate('H:i', strtotime("{$time} + {$duration} minute"));
+        $end_time = $this->compute_appointment_end_time($date, $time, $duration);
+        if ($end_time === '') {
+            $end_time = gmdate('H:i', strtotime('2000-01-01 ' . $time . ' UTC') + ($duration * 60));
+        }
 
         $customer_name = $title;
         if (!empty($subtitle)) {
@@ -3366,7 +3366,7 @@ class EAAjax
             'phone'       => '',
             'date'        => $date,
             'start'       => $time . ':00',
-            'end'         => $end_time . ':00',
+            'end'         => (strlen($end_time) === 5) ? ($end_time . ':00') : $end_time,
             'end_date'    => $date,
             'description' => $notes,
             'status'      => 'pending',
@@ -4841,9 +4841,10 @@ class EAAjax
             } else {
                 $service = $this->models->get_row('ea_services', (int) $app_data['service']);
                 if ($service && isset($service->duration) && !empty($app_data['start'])) {
-                    $end_time = strtotime("{$app_data['start']} + {$service->duration} minute");
-                    if ($end_time !== false) {
-                        $app_data['end'] = gmdate('H:i', $end_time);
+                    $ref_date = !empty($app_data['date']) ? $app_data['date'] : '1970-01-01';
+                    $computed_end = $this->compute_appointment_end_time($ref_date, $app_data['start'], $service->duration);
+                    if ($computed_end !== '') {
+                        $app_data['end'] = $computed_end;
                     }
                 }
             }
@@ -5714,6 +5715,36 @@ class EAAjax
         }
 
         wp_send_json_success();
+    }
+
+    /**
+     * Compute appointment end time from date, start time, and duration.
+     *
+     * If a booking ends right at midnight (00:00 of the next day), clamp it to
+     * 23:59:59 on the same date so same-day overlap checks, daily limits, and
+     * external calendar syncs remain consistent.
+     *
+     * @param string $date
+     * @param string $start
+     * @param int    $duration_minutes
+     * @return string
+     */
+    private function compute_appointment_end_time($date, $start, $duration_minutes)
+    {
+        $base_date = !empty($date) ? $date : '1970-01-01';
+        $start_ts  = strtotime($base_date . ' ' . $start . ' UTC');
+        $midnight  = strtotime($base_date . ' 00:00:00 UTC');
+
+        if ($start_ts === false || $midnight === false) {
+            return '';
+        }
+
+        $end_ts = $start_ts + ((int) $duration_minutes * 60);
+        if ($end_ts === ($midnight + 86400)) {
+            return '23:59:59';
+        }
+
+        return gmdate('H:i', $end_ts);
     }
 
 }

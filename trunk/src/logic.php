@@ -323,11 +323,12 @@ class EALogic
             $total_duration += (int) $svc->duration;
         }
 
-        $day_of_week      = gmdate('l', strtotime($day));
+        $day_of_week      = gmdate('l', strtotime($day . ' UTC'));
         $today_str        = current_time('Y-m-d');
         $time_now_str     = current_time('H:i');
         $is_current_day   = ($today_str === $day);
-        $current_local_dt = new DateTime(current_time('Y-m-d H:i'));
+        $site_tz          = $this->get_site_timezone();
+        $current_local_dt = new DateTime(current_time('Y-m-d H:i'), $site_tz);
         $min_allowed_dt   = $block_before > 0 ? (clone $current_local_dt)->modify("+{$block_before} minutes") : null;
         $tomorrow         = (clone $current_local_dt)->modify('+1 day')->format('Y-m-d');
 
@@ -341,7 +342,7 @@ class EALogic
                 continue;
             }
 
-            $upper_time = strtotime($working_day->time_to);
+            $upper_time = $this->get_connection_upper_time($working_day->time_to);
             $step_mins  = !empty($first_service->slot_step) ? (int) $first_service->slot_step : (int) $first_service->duration;
             if ($step_mins <= 0) {
                 $step_mins = 15;
@@ -349,7 +350,7 @@ class EALogic
 
             $counter = 0;
             while (true) {
-                $temp_time = strtotime($working_day->time_from) + ($step_mins * 60 * $counter++);
+                $temp_time = $this->parse_wall_time($working_day->time_from) + ($step_mins * 60 * $counter++);
                 if (($temp_time + ($total_duration * 60)) > $upper_time) {
                     break;
                 }
@@ -361,7 +362,7 @@ class EALogic
                 }
 
                 if ($block_before > 0 && $min_allowed_dt !== null) {
-                    $slot_dt = new DateTime("$day $current_time");
+                    $slot_dt = new DateTime("$day $current_time", $site_tz);
                     if ($slot_dt < $min_allowed_dt) {
                         continue;
                     }
@@ -414,7 +415,7 @@ class EALogic
                     continue;
                 }
 
-                $seg_start_ts = strtotime($start_str) + ($offset_minutes * 60);
+                $seg_start_ts = $this->parse_wall_time($start_str) + ($offset_minutes * 60);
                 $seg_end_ts   = $seg_start_ts + ($seg_duration * 60);
 
                 // Capacity from active working connections covering [seg_start_ts, seg_end_ts]
@@ -423,8 +424,8 @@ class EALogic
                     if (!$this->is_connection_active_on_day($conn, $day, $day_of_week, $tomorrow)) {
                         continue;
                     }
-                    $conn_from = strtotime($conn->time_from);
-                    $conn_to   = strtotime($conn->time_to);
+                    $conn_from = $this->parse_wall_time($conn->time_from);
+                    $conn_to   = $this->get_connection_upper_time($conn->time_to);
                     if ($seg_start_ts >= $conn_from && $seg_end_ts <= $conn_to) {
                         $seg_capacity += is_numeric($conn->slot_count) ? (int) $conn->slot_count : 1;
                     }
@@ -432,8 +433,8 @@ class EALogic
 
                 // Subtract closed connections overlapping [seg_start_ts, seg_end_ts]
                 foreach ($closed_conns as $closed) {
-                    $c_from = strtotime($closed->time_from);
-                    $c_to   = strtotime($closed->time_to);
+                    $c_from = $this->parse_wall_time($closed->time_from);
+                    $c_to   = $this->get_connection_upper_time($closed->time_to);
                     if (!($c_to <= $seg_start_ts || $c_from >= $seg_end_ts)) {
                         $seg_capacity -= is_numeric($closed->slot_count) ? (int) $closed->slot_count : 1;
                     }
@@ -443,8 +444,8 @@ class EALogic
                 foreach ($appointments as $app) {
                     $app_start_str = ($app->date == $day) ? $app->start : '00:00';
                     $app_end_str   = ($app->end_date == $day) ? $app->end : '23:59';
-                    $lower_time    = strtotime($app_start_str);
-                    $upper_time    = strtotime($app_end_str);
+                    $lower_time    = $this->parse_wall_time($app_start_str);
+                    $upper_time    = $this->parse_wall_time($app_end_str);
 
                     $app_svc = $this->get_service($app->service);
                     if (!empty($app_svc)) {
@@ -493,14 +494,15 @@ class EALogic
             }
         }
 
-        $day_of_week = gmdate('l', strtotime($day));
+        $day_of_week = gmdate('l', strtotime($day . ' UTC'));
 
         $today_str      = current_time('Y-m-d');
         $time_now_str   = current_time('H:i');
         $is_current_day = ($today_str === $day);
 
         // Reference DateTime for lead-time (block_before) checking based on the site's local time
-        $current_local_dt = new DateTime(current_time('Y-m-d H:i'));
+        $site_tz          = $this->get_site_timezone();
+        $current_local_dt = new DateTime(current_time('Y-m-d H:i'), $site_tz);
         $min_allowed_dt   = $block_before > 0 ? (clone $current_local_dt)->modify("+{$block_before} minutes") : null;
         $tomorrow         = (clone $current_local_dt)->modify('+1 day')->format('Y-m-d');
 
@@ -558,11 +560,11 @@ class EALogic
                 }
             }
 
-            $upper_time = strtotime($working_day->time_to);
+            $upper_time = $this->get_connection_upper_time($working_day->time_to);
             $counter = 0;
 
             while (true) {
-                $temp_time = strtotime($working_day->time_from);
+                $temp_time = $this->parse_wall_time($working_day->time_from);
                 $diff_between_duration_and_slot_step = 0;
 
                 if (!empty($serviceObj->slot_step)) {
@@ -583,7 +585,7 @@ class EALogic
                     }
 
                     if ($block_before > 0 && $min_allowed_dt !== null) {
-                        $slot_dt = new DateTime("$day $current_time");
+                        $slot_dt = new DateTime("$day $current_time", $site_tz);
                         if ($slot_dt < $min_allowed_dt) {
                             continue;
                         }
@@ -626,7 +628,7 @@ class EALogic
      */
     private function remove_closed_slots(&$slots, $location = null, $service = null, $worker = null, $day = null, $service_duration = 60)
     {
-        $day_of_week = gmdate('l', strtotime($day));
+        $day_of_week = gmdate('l', strtotime($day . ' UTC'));
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $query = $this->wpdb->prepare("SELECT * FROM {$this->wpdb->prefix}ea_connections WHERE 
 			location=%d AND 
@@ -645,16 +647,15 @@ class EALogic
         // check all no working times
         foreach ($closed_days as $working_day) {
 
-            $lower_time = strtotime($working_day->time_from);
-            $upper_time = strtotime($working_day->time_to);
+            $lower_time = $this->parse_wall_time($working_day->time_from);
+            $upper_time = $this->get_connection_upper_time($working_day->time_to);
 
             $counter = 0;
 
             // check slots
             foreach ($slots as $temp_time => $value) {
-                $current_time = strtotime($temp_time);
-//                $current_time_end = strtotime("$temp_time + $service_duration minute");
-                $current_time_end = strtotime("$temp_time + $service_duration minute");
+                $current_time = $this->parse_wall_time($temp_time);
+                $current_time_end = $current_time + ((int) $service_duration * 60);
 
                 if ($lower_time < $current_time && $upper_time <= $current_time) {
                     // before
@@ -794,8 +795,8 @@ class EALogic
             $start = ($app->date == $day) ? $app->start : '00:00';
             $end = ($app->end_date == $day) ? $app->end : '23:59';
 
-            $lower_time = strtotime($start);
-            $upper_time = strtotime($end);
+            $lower_time = $this->parse_wall_time($start);
+            $upper_time = $this->parse_wall_time($end);
 
             $serviceObj = $this->get_service($app->service);
             // add block before and after time
@@ -812,8 +813,8 @@ class EALogic
                     continue;
                 }
 
-                $slot_time = strtotime($temp_time);
-                $slot_time_end = strtotime("$temp_time + $service_duration minute");
+                $slot_time = $this->parse_wall_time($temp_time);
+                $slot_time_end = $slot_time + ((int) $service_duration * 60);
 
                 // before / after
                 if (($slot_time_end + $block_after * 60) <= $lower_time || $upper_time <= ($slot_time - $block_before * 60)) { } else {
@@ -879,6 +880,51 @@ class EALogic
     }
 
     /**
+     * Return WordPress site timezone when available, or null to fall back to default.
+     *
+     * @return DateTimeZone|null
+     */
+    private function get_site_timezone()
+    {
+        return function_exists('wp_timezone') ? wp_timezone() : null;
+    }
+
+    /**
+     * Parse a wall-clock time-of-day string (HH:MM or HH:MM:SS) on a fixed UTC
+     * reference date so slot math is immune to PHP default timezone or DST changes.
+     *
+     * @param string $time_str
+     * @return int|false
+     */
+    public function parse_wall_time($time_str)
+    {
+        $clean = trim((string) $time_str);
+        if ($clean === '') {
+            return false;
+        }
+        return strtotime('2000-01-01 ' . $clean . ' UTC');
+    }
+
+    /**
+     * Resolve a connection's upper working-hour boundary timestamp.
+     *
+     * The Connections UI clamps time inputs to 23:59:59 as the maximum end-of-day
+     * value; treat 23:59:59 as midnight (24:00:00) so final slots ending at 00:00
+     * remain bookable.
+     *
+     * @param string $time_to
+     * @return int|false
+     */
+    public function get_connection_upper_time($time_to)
+    {
+        $upper_time = $this->parse_wall_time($time_to);
+        if ($upper_time !== false && substr(trim((string) $time_to), 0, 8) === '23:59:59') {
+            $upper_time += 1;
+        }
+        return $upper_time;
+    }
+
+    /**
      * Time format function
      *
      * @param array &$times Array of slots
@@ -892,21 +938,24 @@ class EALogic
         $format = $this->options->get_option_value('time_format');
 
         foreach ($times as $time => $count) {
+            $start_ts = $this->parse_wall_time($time);
+            $end_ts   = $start_ts + ((int) $service_duration * 60);
+
             switch ($format) {
                 case '00-24':
                     $result[] = array(
                         'count' => $count,
                         'value' => $time,
                         'show'  => $time,
-                        'ends'  => gmdate('G:i', strtotime("{$time} + $service_duration minute"))
+                        'ends'  => gmdate('G:i', $end_ts)
                     );
                     break;
                 case 'am-pm':
                     $result[] = array(
                         'count' => $count,
                         'value' => $time,
-                        'show'  => gmdate('h:i a', strtotime($time)),
-                        'ends'  => gmdate('h:i a', strtotime("{$time} + $service_duration minute"))
+                        'show'  => gmdate('h:i a', $start_ts),
+                        'ends'  => gmdate('h:i a', $end_ts)
                     );
                     break;
                 default:
