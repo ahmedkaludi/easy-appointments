@@ -582,6 +582,11 @@
                 return response;
             }
 
+            if (!window.ea_partial_vacations) window.ea_partial_vacations = [];
+            window.ea_partial_vacations = window.ea_partial_vacations.filter(function(v) {
+                return !(v.day === day && v.workerId == workerId);
+            });
+
             jQuery.each(ea_vacations, function(index, vacation) {
                 // Check events
                 // Case we have workers selected
@@ -625,20 +630,16 @@
                 }
 
                 if (isPartial && rawStart && rawEnd) {
-                    var startTime = moment(rawStart, ['HH:mm', 'H:mm', 'HH:mm:ss']);
+                    var startTime = moment(rawStart, ['HH:mm', 'H:mm', 'HH:mm:ss'], true);
                     if (!startTime.isValid()) {
                         startTime = moment(rawStart);
                     }
-                    var endTime = moment(rawEnd, ['HH:mm', 'H:mm', 'HH:mm:ss']);
+                    var endTime = moment(rawEnd, ['HH:mm', 'H:mm', 'HH:mm:ss'], true);
                     if (!endTime.isValid()) {
                         endTime = moment(rawEnd);
                     }
 
                     if (startTime.isValid() && endTime.isValid()) {
-                        if (!window.ea_partial_vacations) window.ea_partial_vacations = [];
-                        window.ea_partial_vacations = window.ea_partial_vacations.filter(function(v) {
-                            return !(v.day === day && v.workerId == workerId);
-                        });
                         window.ea_partial_vacations.push({
                             day: day,
                             start: startTime.format('HH:mm'),
