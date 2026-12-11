@@ -3603,7 +3603,12 @@
 
             // Update Panes visibility
             $bootstrap.find('.ea-wizard-pane').removeClass('is-active');
-            $bootstrap.find('.ea-wizard-pane-' + targetStep).addClass('is-active');
+            var $activePane = $bootstrap.find('.ea-wizard-pane-' + targetStep).addClass('is-active');
+            if (!$bootstrap.hasClass('ea-booking-complete')) {
+                $activePane.find('.ea-wizard-btn-back').each(function () {
+                    this.style.removeProperty('display');
+                });
+            }
 
             // Update Stepper UI
             var $steps = $bootstrap.find('.ea-wizard-step-item');
