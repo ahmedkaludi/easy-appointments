@@ -4,23 +4,23 @@ if (!defined('WPINC')) {
     die;
 }
 
-$rows           = isset($feedback_data['rows']) ? $feedback_data['rows'] : array();
-$rating_filter  = isset($feedback_data['rating_filter']) ? (int) $feedback_data['rating_filter'] : 0;
-$search         = isset($feedback_data['search']) ? (string) $feedback_data['search'] : '';
-$sort_by        = isset($feedback_data['sort_by']) ? (string) $feedback_data['sort_by'] : 'id';
-$sort_dir       = isset($feedback_data['sort_dir']) ? (string) $feedback_data['sort_dir'] : 'DESC';
-$paged          = isset($feedback_data['paged']) ? (int) $feedback_data['paged'] : 1;
-$total_pages    = isset($feedback_data['total_pages']) ? (int) $feedback_data['total_pages'] : 1;
-$is_enabled     = !empty($feedback_data['is_enabled']);
-$settings_url   = isset($feedback_data['settings_url']) ? $feedback_data['settings_url'] : admin_url('admin.php?page=easy_app_settings_new');
-$total_count    = isset($feedback_data['total_count']) ? (int) $feedback_data['total_count'] : 0;
-$avg_rating     = isset($feedback_data['avg_rating']) ? $feedback_data['avg_rating'] : '0.0';
-$base_args      = isset($feedback_data['base_args']) ? $feedback_data['base_args'] : array('page' => 'easy_app_feedback');
+$easy_ea_rows          = isset($feedback_data['rows']) ? $feedback_data['rows'] : array();
+$easy_ea_rating_filter = isset($feedback_data['rating_filter']) ? (int) $feedback_data['rating_filter'] : 0;
+$easy_ea_search        = isset($feedback_data['search']) ? (string) $feedback_data['search'] : '';
+$easy_ea_sort_by       = isset($feedback_data['sort_by']) ? (string) $feedback_data['sort_by'] : 'id';
+$easy_ea_sort_dir      = isset($feedback_data['sort_dir']) ? (string) $feedback_data['sort_dir'] : 'DESC';
+$easy_ea_paged         = isset($feedback_data['paged']) ? (int) $feedback_data['paged'] : 1;
+$easy_ea_total_pages   = isset($feedback_data['total_pages']) ? (int) $feedback_data['total_pages'] : 1;
+$easy_ea_is_enabled    = !empty($feedback_data['is_enabled']);
+$easy_ea_settings_url  = isset($feedback_data['settings_url']) ? $feedback_data['settings_url'] : admin_url('admin.php?page=easy_app_settings_new');
+$easy_ea_total_count   = isset($feedback_data['total_count']) ? (int) $feedback_data['total_count'] : 0;
+$easy_ea_avg_rating    = isset($feedback_data['avg_rating']) ? $feedback_data['avg_rating'] : '0.0';
+$easy_ea_base_args     = isset($feedback_data['base_args']) ? $feedback_data['base_args'] : array('page' => 'easy_app_feedback');
 
-$ea_sort_url = function ($key) use ($base_args, $sort_by, $sort_dir) {
-    $next_dir = ($sort_by === $key && $sort_dir === 'DESC') ? 'ASC' : 'DESC';
+$easy_ea_sort_url = function ($key) use ($easy_ea_base_args, $easy_ea_sort_by, $easy_ea_sort_dir) {
+    $next_dir = ($easy_ea_sort_by === $key && $easy_ea_sort_dir === 'DESC') ? 'ASC' : 'DESC';
     return add_query_arg(
-        array_merge($base_args, array('sortBy' => $key, 'sortDir' => $next_dir, 'paged' => 1)),
+        array_merge($easy_ea_base_args, array('sortBy' => $key, 'sortDir' => $next_dir, 'paged' => 1)),
         admin_url('admin.php')
     );
 };
@@ -39,7 +39,7 @@ $ea_sort_url = function ($key) use ($base_args, $sort_by, $sort_dir) {
                 <span class="ea-mnui-version">v<?php echo esc_html(EASY_APPOINTMENTS_VERSION); ?></span>
             </div>
             <div class="ea-mnui-header-actions">
-                <a href="<?php echo esc_url($settings_url); ?>" class="ea-mnui-btn ea-mnui-btn-ghost">
+                <a href="<?php echo esc_url($easy_ea_settings_url); ?>" class="ea-mnui-btn ea-mnui-btn-ghost">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <circle cx="12" cy="12" r="3"></circle>
                         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
@@ -56,7 +56,7 @@ $ea_sort_url = function ($key) use ($base_args, $sort_by, $sort_dir) {
                 <div class="ea-mnui-fb-stat-card">
                     <div class="ea-mnui-fb-stat-content">
                         <div class="ea-mnui-fb-stat-label"><?php esc_html_e('Total Feedback', 'easy-appointments'); ?></div>
-                        <div class="ea-mnui-fb-stat-value" id="ea-mnui-fb-total"><?php echo esc_html($total_count); ?></div>
+                        <div class="ea-mnui-fb-stat-value" id="ea-mnui-fb-total"><?php echo esc_html($easy_ea_total_count); ?></div>
                     </div>
                     <span class="ea-mnui-fb-stat-icon" aria-hidden="true">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -69,7 +69,7 @@ $ea_sort_url = function ($key) use ($base_args, $sort_by, $sort_dir) {
                     <div class="ea-mnui-fb-stat-content">
                         <div class="ea-mnui-fb-stat-label"><?php esc_html_e('Average Rating', 'easy-appointments'); ?></div>
                         <div class="ea-mnui-fb-stat-value">
-                            <span id="ea-mnui-fb-avg"><?php echo esc_html($avg_rating); ?></span>
+                            <span id="ea-mnui-fb-avg"><?php echo esc_html($easy_ea_avg_rating); ?></span>
                             <span class="ea-mnui-fb-stat-sub">/ 5</span>
                         </div>
                     </div>
@@ -84,16 +84,16 @@ $ea_sort_url = function ($key) use ($base_args, $sort_by, $sort_dir) {
                     <div class="ea-mnui-fb-stat-content">
                         <div class="ea-mnui-fb-stat-label"><?php esc_html_e('Collection Status', 'easy-appointments'); ?></div>
                         <div class="ea-mnui-fb-stat-status">
-                            <?php if ($is_enabled) : ?>
+                            <?php if ($easy_ea_is_enabled) : ?>
                                 <span class="ea-mnui-badge ea-mnui-badge-working"><?php esc_html_e('Enabled', 'easy-appointments'); ?></span>
                             <?php else : ?>
                                 <span class="ea-mnui-badge ea-mnui-badge-not-working"><?php esc_html_e('Disabled', 'easy-appointments'); ?></span>
                             <?php endif; ?>
-                            <a class="ea-mnui-fb-settings-link" href="<?php echo esc_url($settings_url); ?>"><?php esc_html_e('Configure in General Settings', 'easy-appointments'); ?></a>
+                            <a class="ea-mnui-fb-settings-link" href="<?php echo esc_url($easy_ea_settings_url); ?>"><?php esc_html_e('Configure in General Settings', 'easy-appointments'); ?></a>
                         </div>
                     </div>
-                    <span class="ea-mnui-fb-stat-icon <?php echo $is_enabled ? 'is-enabled' : 'is-disabled'; ?>" aria-hidden="true">
-                        <?php if ($is_enabled) : ?>
+                    <span class="ea-mnui-fb-stat-icon <?php echo $easy_ea_is_enabled ? 'is-enabled' : 'is-disabled'; ?>" aria-hidden="true">
+                        <?php if ($easy_ea_is_enabled) : ?>
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                                 <polyline points="22 4 12 14.01 9 11.01"></polyline>
@@ -126,18 +126,18 @@ $ea_sort_url = function ($key) use ($base_args, $sort_by, $sort_dir) {
 
                 <form id="ea-mnui-fb-filter-form" class="ea-mnui-fb-toolbar-form" method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>">
                     <input type="hidden" name="page" value="easy_app_feedback">
-                    <input type="hidden" name="sortBy" value="<?php echo esc_attr($sort_by); ?>">
-                    <input type="hidden" name="sortDir" value="<?php echo esc_attr($sort_dir); ?>">
+                    <input type="hidden" name="sortBy" value="<?php echo esc_attr($easy_ea_sort_by); ?>">
+                    <input type="hidden" name="sortDir" value="<?php echo esc_attr($easy_ea_sort_dir); ?>">
 
                     <div class="ea-mnui-fb-filter-wrap">
                         <label for="ea-fb-rating-filter"><?php esc_html_e('Filter by Rating:', 'easy-appointments'); ?></label>
                         <select id="ea-fb-rating-filter" name="rating" class="ea-mnui-fb-select">
                             <option value="0"><?php esc_html_e('All Ratings', 'easy-appointments'); ?></option>
-                            <?php for ($r = 5; $r >= 1; $r--) : ?>
-                                <option value="<?php echo esc_attr($r); ?>" <?php selected($rating_filter, $r); ?>>
+                            <?php for ($easy_ea_r = 5; $easy_ea_r >= 1; $easy_ea_r--) : ?>
+                                <option value="<?php echo esc_attr($easy_ea_r); ?>" <?php selected($easy_ea_rating_filter, $easy_ea_r); ?>>
                                     <?php
                                     /* translators: %d: star rating number */
-                                    echo esc_html(sprintf(__('%d Star(s)', 'easy-appointments'), $r));
+                                    echo esc_html(sprintf(__('%d Star(s)', 'easy-appointments'), $easy_ea_r));
                                     ?>
                                 </option>
                             <?php endfor; ?>
@@ -146,7 +146,7 @@ $ea_sort_url = function ($key) use ($base_args, $sort_by, $sort_dir) {
 
                     <div class="ea-mnui-search-wrap" style="margin-left: 0;">
                         <input type="text" id="ea-mnui-search" name="s" class="ea-mnui-search"
-                            value="<?php echo esc_attr($search); ?>"
+                            value="<?php echo esc_attr($easy_ea_search); ?>"
                             placeholder="<?php esc_attr_e('Search by customer, comment or booking', 'easy-appointments'); ?>">
                     </div>
                 </form>
@@ -158,63 +158,63 @@ $ea_sort_url = function ($key) use ($base_args, $sort_by, $sort_dir) {
                     <thead>
                         <tr>
                             <th class="ea-mnui-col-check"></th>
-                            <th><a href="<?php echo esc_url($ea_sort_url('id')); ?>" class="<?php echo $sort_by === 'id' ? 'ea-mnui-sort-active' : ''; ?>"><?php esc_html_e('Id', 'easy-appointments'); ?></a></th>
-                            <th><a href="<?php echo esc_url($ea_sort_url('rating')); ?>" class="<?php echo $sort_by === 'rating' ? 'ea-mnui-sort-active' : ''; ?>"><?php esc_html_e('Rating', 'easy-appointments'); ?></a></th>
+                            <th><a href="<?php echo esc_url($easy_ea_sort_url('id')); ?>" class="<?php echo $easy_ea_sort_by === 'id' ? 'ea-mnui-sort-active' : ''; ?>"><?php esc_html_e('Id', 'easy-appointments'); ?></a></th>
+                            <th><a href="<?php echo esc_url($easy_ea_sort_url('rating')); ?>" class="<?php echo $easy_ea_sort_by === 'rating' ? 'ea-mnui-sort-active' : ''; ?>"><?php esc_html_e('Rating', 'easy-appointments'); ?></a></th>
                             <th><?php esc_html_e('Customer', 'easy-appointments'); ?></th>
                             <th><?php esc_html_e('Comment', 'easy-appointments'); ?></th>
                             <th><?php esc_html_e('Booking Details', 'easy-appointments'); ?></th>
-                            <th><a href="<?php echo esc_url($ea_sort_url('created')); ?>" class="<?php echo $sort_by === 'created' ? 'ea-mnui-sort-active' : ''; ?>"><?php esc_html_e('Date', 'easy-appointments'); ?></a></th>
+                            <th><a href="<?php echo esc_url($easy_ea_sort_url('created')); ?>" class="<?php echo $easy_ea_sort_by === 'created' ? 'ea-mnui-sort-active' : ''; ?>"><?php esc_html_e('Date', 'easy-appointments'); ?></a></th>
                             <th class="ea-mnui-col-actions"><?php esc_html_e('Actions', 'easy-appointments'); ?></th>
                         </tr>
                     </thead>
                     <tbody id="ea-mnui-rows">
-                        <?php foreach ($rows as $fb) : ?>
+                        <?php foreach ($easy_ea_rows as $easy_ea_fb) : ?>
                             <?php
-                            $customer_name = !empty($fb->customer_name) ? $fb->customer_name : __('Guest', 'easy-appointments');
-                            $comment_text  = isset($fb->comment) ? trim((string) $fb->comment) : '';
-                            $booking_parts = array_filter(array($fb->service_name, $fb->worker_name, $fb->location_name));
+                            $easy_ea_customer_name = !empty($easy_ea_fb->customer_name) ? $easy_ea_fb->customer_name : __('Guest', 'easy-appointments');
+                            $easy_ea_comment_text  = isset($easy_ea_fb->comment) ? trim((string) $easy_ea_fb->comment) : '';
+                            $easy_ea_booking_parts = array_filter(array($easy_ea_fb->service_name, $easy_ea_fb->worker_name, $easy_ea_fb->location_name));
                             ?>
-                            <tr class="ea-mnui-row" data-feedback-row="<?php echo esc_attr($fb->id); ?>">
+                            <tr class="ea-mnui-row" data-feedback-row="<?php echo esc_attr($easy_ea_fb->id); ?>">
                                 <td class="ea-mnui-col-check">
-                                    <input type="checkbox" class="ea-mnui-row-check" data-id="<?php echo esc_attr($fb->id); ?>">
+                                    <input type="checkbox" class="ea-mnui-row-check" data-id="<?php echo esc_attr($easy_ea_fb->id); ?>">
                                 </td>
-                                <td>#<?php echo esc_html($fb->id); ?></td>
+                                <td>#<?php echo esc_html($easy_ea_fb->id); ?></td>
                                 <td>
-                                    <span class="ea-mnui-fb-stars" title="<?php echo esc_attr($fb->rating . '/5'); ?>">
+                                    <span class="ea-mnui-fb-stars" title="<?php echo esc_attr($easy_ea_fb->rating . '/5'); ?>">
                                         <?php
-                                        for ($i = 1; $i <= 5; $i++) {
-                                            echo $i <= (int) $fb->rating ? '&#9733;' : '<span class="ea-mnui-fb-star-dim">&#9733;</span>';
+                                        for ($easy_ea_i = 1; $easy_ea_i <= 5; $easy_ea_i++) {
+                                            echo $easy_ea_i <= (int) $easy_ea_fb->rating ? '&#9733;' : '<span class="ea-mnui-fb-star-dim">&#9733;</span>';
                                         }
                                         ?>
-                                        <span class="ea-mnui-fb-rating-score"><?php echo esc_html((int) $fb->rating . '/5'); ?></span>
+                                        <span class="ea-mnui-fb-rating-score"><?php echo esc_html((int) $easy_ea_fb->rating . '/5'); ?></span>
                                     </span>
                                 </td>
                                 <td class="ea-mnui-col-name">
-                                    <strong><?php echo esc_html($customer_name); ?></strong>
-                                    <?php if (!empty($fb->customer_email)) : ?>
-                                        <span class="ea-mnui-sub"><?php echo esc_html($fb->customer_email); ?></span>
+                                    <strong><?php echo esc_html($easy_ea_customer_name); ?></strong>
+                                    <?php if (!empty($easy_ea_fb->customer_email)) : ?>
+                                        <span class="ea-mnui-sub"><?php echo esc_html($easy_ea_fb->customer_email); ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="ea-mnui-fb-comment">
-                                    <?php if ($comment_text !== '') : ?>
-                                        <div class="ea-mnui-fb-comment-text"><?php echo esc_html($comment_text); ?></div>
+                                    <?php if ($easy_ea_comment_text !== '') : ?>
+                                        <div class="ea-mnui-fb-comment-text"><?php echo esc_html($easy_ea_comment_text); ?></div>
                                     <?php else : ?>
                                         <span class="ea-mnui-fb-no-comment"><?php esc_html_e('No comment', 'easy-appointments'); ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <?php if (!empty($fb->appointment_id)) : ?>
-                                        <div class="ea-mnui-fb-booking-id"><?php echo esc_html(sprintf('#%d', (int) $fb->appointment_id)); ?></div>
+                                    <?php if (!empty($easy_ea_fb->appointment_id)) : ?>
+                                        <div class="ea-mnui-fb-booking-id"><?php echo esc_html(sprintf('#%d', (int) $easy_ea_fb->appointment_id)); ?></div>
                                     <?php endif; ?>
-                                    <?php if (!empty($booking_parts)) : ?>
-                                        <div class="ea-mnui-sub"><?php echo esc_html(implode(' · ', $booking_parts)); ?></div>
+                                    <?php if (!empty($easy_ea_booking_parts)) : ?>
+                                        <div class="ea-mnui-sub"><?php echo esc_html(implode(' · ', $easy_ea_booking_parts)); ?></div>
                                     <?php endif; ?>
                                 </td>
-                                <td class="ea-mnui-fb-date"><?php echo esc_html($fb->created); ?></td>
+                                <td class="ea-mnui-fb-date"><?php echo esc_html($easy_ea_fb->created); ?></td>
                                 <td class="ea-mnui-col-actions">
                                     <button type="button"
                                             class="ea-mnui-icon-btn ea-mnui-danger ea-mnui-delete"
-                                            data-id="<?php echo esc_attr($fb->id); ?>"
+                                            data-id="<?php echo esc_attr($easy_ea_fb->id); ?>"
                                             title="<?php esc_attr_e('Delete', 'easy-appointments'); ?>"
                                             aria-label="<?php esc_attr_e('Delete', 'easy-appointments'); ?>">
                                         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -229,65 +229,65 @@ $ea_sort_url = function ($key) use ($base_args, $sort_by, $sort_dir) {
                         <?php endforeach; ?>
                     </tbody>
                 </table>
-                <div id="ea-mnui-empty" class="ea-mnui-empty" <?php echo empty($rows) ? '' : 'style="display:none;"'; ?>>
+                <div id="ea-mnui-empty" class="ea-mnui-empty" <?php echo empty($easy_ea_rows) ? '' : 'style="display:none;"'; ?>>
                     <?php esc_html_e('No customer feedback found.', 'easy-appointments'); ?>
                 </div>
             </div>
 
-            <?php if ($total_pages > 1) : ?>
+            <?php if ($easy_ea_total_pages > 1) : ?>
                 <div id="ea-mnui-pagination" class="ea-mnui-pagination">
                     <?php
-                    $ea_page_url = function ($p) use ($base_args) {
-                        return add_query_arg(array_merge($base_args, array('paged' => $p)), admin_url('admin.php'));
+                    $easy_ea_page_url = function ($p) use ($easy_ea_base_args) {
+                        return add_query_arg(array_merge($easy_ea_base_args, array('paged' => $p)), admin_url('admin.php'));
                     };
 
-                    if ($paged <= 1) {
+                    if ($easy_ea_paged <= 1) {
                         echo '<span class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn is-disabled" aria-disabled="true">&larr;</span>';
                     } else {
-                        echo '<a class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn" href="' . esc_url($ea_page_url($paged - 1)) . '" aria-label="' . esc_attr__('Previous page', 'easy-appointments') . '">&larr;</a>';
+                        echo '<a class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn" href="' . esc_url($easy_ea_page_url($easy_ea_paged - 1)) . '" aria-label="' . esc_attr__('Previous page', 'easy-appointments') . '">&larr;</a>';
                     }
 
-                    $items = array();
-                    if ($total_pages <= 7) {
-                        for ($i = 1; $i <= $total_pages; $i++) {
-                            $items[] = $i;
+                    $easy_ea_items = array();
+                    if ($easy_ea_total_pages <= 7) {
+                        for ($easy_ea_i = 1; $easy_ea_i <= $easy_ea_total_pages; $easy_ea_i++) {
+                            $easy_ea_items[] = $easy_ea_i;
                         }
-                    } elseif ($paged <= 4) {
-                        for ($i = 1; $i <= 5; $i++) {
-                            $items[] = $i;
+                    } elseif ($easy_ea_paged <= 4) {
+                        for ($easy_ea_i = 1; $easy_ea_i <= 5; $easy_ea_i++) {
+                            $easy_ea_items[] = $easy_ea_i;
                         }
-                        $items[] = '...';
-                        $items[] = $total_pages;
-                    } elseif ($paged >= $total_pages - 3) {
-                        $items[] = 1;
-                        $items[] = '...';
-                        for ($i = $total_pages - 4; $i <= $total_pages; $i++) {
-                            $items[] = $i;
+                        $easy_ea_items[] = '...';
+                        $easy_ea_items[] = $easy_ea_total_pages;
+                    } elseif ($easy_ea_paged >= $easy_ea_total_pages - 3) {
+                        $easy_ea_items[] = 1;
+                        $easy_ea_items[] = '...';
+                        for ($easy_ea_i = $easy_ea_total_pages - 4; $easy_ea_i <= $easy_ea_total_pages; $easy_ea_i++) {
+                            $easy_ea_items[] = $easy_ea_i;
                         }
                     } else {
-                        $items[] = 1;
-                        $items[] = '...';
-                        for ($i = $paged - 1; $i <= $paged + 1; $i++) {
-                            $items[] = $i;
+                        $easy_ea_items[] = 1;
+                        $easy_ea_items[] = '...';
+                        for ($easy_ea_i = $easy_ea_paged - 1; $easy_ea_i <= $easy_ea_paged + 1; $easy_ea_i++) {
+                            $easy_ea_items[] = $easy_ea_i;
                         }
-                        $items[] = '...';
-                        $items[] = $total_pages;
+                        $easy_ea_items[] = '...';
+                        $easy_ea_items[] = $easy_ea_total_pages;
                     }
 
-                    foreach ($items as $item) {
-                        if ($item === '...') {
+                    foreach ($easy_ea_items as $easy_ea_item) {
+                        if ($easy_ea_item === '...') {
                             echo '<span class="ea-mnui-pagination-ellipsis">&hellip;</span>';
-                        } elseif ($item === $paged) {
-                            echo '<span class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn is-active" aria-current="page">' . esc_html($item) . '</span>';
+                        } elseif ($easy_ea_item === $easy_ea_paged) {
+                            echo '<span class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn is-active" aria-current="page">' . esc_html($easy_ea_item) . '</span>';
                         } else {
-                            echo '<a class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn" href="' . esc_url($ea_page_url($item)) . '">' . esc_html($item) . '</a>';
+                            echo '<a class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn" href="' . esc_url($easy_ea_page_url($easy_ea_item)) . '">' . esc_html($easy_ea_item) . '</a>';
                         }
                     }
 
-                    if ($paged >= $total_pages) {
+                    if ($easy_ea_paged >= $easy_ea_total_pages) {
                         echo '<span class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn is-disabled" aria-disabled="true">&rarr;</span>';
                     } else {
-                        echo '<a class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn" href="' . esc_url($ea_page_url($paged + 1)) . '" aria-label="' . esc_attr__('Next page', 'easy-appointments') . '">&rarr;</a>';
+                        echo '<a class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn" href="' . esc_url($easy_ea_page_url($easy_ea_paged + 1)) . '" aria-label="' . esc_attr__('Next page', 'easy-appointments') . '">&rarr;</a>';
                     }
                     ?>
                 </div>
