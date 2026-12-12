@@ -3,9 +3,9 @@ Contributors: easyappointments
 Donate link: https://easy-appointments.com/
 Tags: appointment, appointments, Booking, calendar, reservation
 Requires at least: 5.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 5.3
-Stable tag: 4.0.6
+Stable tag: 4.0.7
 License: GPLv2
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -261,6 +261,28 @@ Terms of use and Policy : https://fullcalendar.io/license
 25. Admin panel - Report - Export page
 
 == Changelog ==
+
+= 4.0.7 (2026-12-11)
+* Added File custom field upload option #58
+* Added Customer feedback rating and comments after booking completion #115
+* Added Duration-only calendar display bounded by active connection dates #141
+* Added Option to book multiple services consecutively in a single booking #266
+* Added Role-based Full Calendar appointment visibility settings for Editor, Subscriber, and other roles #372
+* Added Connection Expiration Email Alerts setting in Classic UI #373
+* Improved Code quality, Plugin Check compliance, and security hardening #385
+* Improved String translations and localization coverage #382 #384
+* Fixed Multiple partial vacation slots remaining visible while booking #402
+* Fixed Booking form restoring previous user's saved data after logging in as another user #395
+* Fixed Last slot of the day (ending at midnight) not offered since 4.0 #394
+* Fixed Editing appointments with expired connections failing silently and temporarily clearing customer details #392
+* Fixed Regression in 4.0.6 where Cancel Appointment button failed with HTTP 403 due to nonce mismatch #391
+* Fixed Cancel button hidden/broken in Classic UI booking form #390
+* Fixed Cross-UI redirects showing access denied messages when switching between Classic and New UI URLs #389
+* Fixed WordPress database error "Can't create table" on repeated install/upgrade runs #387
+* Fixed Customer list pagination rendering unlimited pages at the bottom #386
+* Fixed Personal information default form fields not appearing properly #383
+* Fixed Regression in 4.0.4 where previously issued legacy cancellation links became invalid #371
+* Tested up to WordPress 7.2
 
 = 4.0.6 (2026-11-24)
 * Added Abandoned email template – Not able to create/used to used canceled #376
