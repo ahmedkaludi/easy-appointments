@@ -605,6 +605,14 @@
     background: rgba(32, 30, 29, 0.05);
 }
 
+.ea-new-ui .ui-datepicker .ui-datepicker-prev.ui-state-disabled,
+.ea-new-ui .ui-datepicker .ui-datepicker-next.ui-state-disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    pointer-events: none;
+    background: transparent;
+}
+
 .ea-new-ui .ui-datepicker table {
     width: 100%;
     border-collapse: collapse;
@@ -2400,5 +2408,265 @@ button.booking-button:disabled {
     display: none !important;
 }
 
+/* Multi-service dropdown & tags (New UI) */
+.ea-custom-select.is-multi .ea-custom-option {
+    justify-content: space-between;
+}
+
+.ea-custom-select.is-multi .ea-custom-opt-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+}
+
+.ea-multi-checkbox {
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 4px;
+    background: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.ea-custom-option.is-selected .ea-multi-checkbox {
+    background: #2563eb;
+    border-color: #2563eb;
+}
+
+.ea-custom-option.is-selected .ea-multi-checkbox::after {
+    content: "";
+    width: 4px;
+    height: 8px;
+    border: solid #ffffff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    margin-bottom: 1px;
+}
+
+.ea-multi-service-tags {
+    display: none;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.ea-multi-service-tags.has-items {
+    display: flex;
+}
+
+.ea-multi-service-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px 4px 10px;
+    border-radius: 9999px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+}
+
+.ea-multi-service-tag-remove {
+    background: none;
+    border: none;
+    color: #1d4ed8;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 2px;
+    opacity: 0.75;
+}
+
+.ea-multi-service-tag-remove:hover {
+    opacity: 1;
+}
+
+.ea-multi-service-total-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+}
 
 
+
+
+
+/* Customer Feedback Card */
+.ea-feedback-card {
+    margin: 18px auto 0;
+    padding: 18px 20px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    text-align: center;
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+.ea-feedback-title {
+    margin: 0 0 4px 0 !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+}
+
+.ea-feedback-subtitle {
+    margin: 0 0 12px 0 !important;
+    font-size: 13px !important;
+    color: #64748b !important;
+}
+
+.ea-feedback-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.ea-feedback-star {
+    background: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 2px 4px !important;
+    font-size: 28px !important;
+    line-height: 1 !important;
+    color: #cbd5e1 !important;
+    cursor: pointer !important;
+    transition: transform 0.12s ease, color 0.12s ease;
+}
+
+.ea-feedback-star:hover,
+.ea-feedback-star.is-active {
+    color: #f59e0b !important;
+    transform: scale(1.08);
+}
+
+.ea-feedback-comment {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 10px 12px !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 8px !important;
+    font-size: 13.5px !important;
+    color: #0f172a !important;
+    background: #f8fafc !important;
+    resize: vertical !important;
+    margin-bottom: 10px !important;
+    font-family: inherit !important;
+    white-space: pre-wrap !important;
+}
+
+.ea-feedback-comment:focus {
+    outline: none !important;
+    border-color: #2563eb !important;
+    background: #ffffff !important;
+}
+
+.ea-feedback-error {
+    color: #dc2626;
+    font-size: 12.5px;
+    margin-bottom: 8px;
+    font-weight: 500;
+}
+
+.ea-feedback-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.ea-feedback-submit {
+    padding: 9px 18px !important;
+    background: #2563eb !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 8px !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+}
+
+.ea-feedback-submit:hover {
+    background: #1d4ed8 !important;
+}
+
+.ea-feedback-skip {
+    background: transparent !important;
+    border: none !important;
+    color: #64748b !important;
+    font-size: 13px !important;
+    cursor: pointer !important;
+    padding: 6px 10px !important;
+    text-decoration: underline;
+}
+
+.ea-feedback-thanks {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #16a34a;
+    font-weight: 600;
+    font-size: 14.5px;
+}
+
+.ea-feedback-thanks-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #dcfce7;
+    color: #16a34a;
+}
+
+.ea-file-upload-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.ea-file-upload-wrap .ea-file-input {
+    height: auto !important;
+    padding: 8px 10px !important;
+    line-height: 1.4 !important;
+}
+.ea-file-hint {
+    font-size: 12px;
+    color: #64748b;
+    line-height: 1.4;
+}
+.ea-file-status {
+    font-size: 12.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.ea-file-status.is-loading { color: #2563eb; }
+.ea-file-status.is-success { color: #16a34a; font-weight: 500; }
+.ea-file-status.is-error { color: #dc2626; }
+.ea-file-remove {
+    background: transparent;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 11.5px;
+    color: #dc2626;
+    cursor: pointer;
+}
+.ea-file-remove:hover { background: #fef2f2; border-color: #fca5a5; }

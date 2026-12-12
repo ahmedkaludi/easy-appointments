@@ -2175,6 +2175,9 @@ class EAAjax
             do_action('easy_ea_update_options', $data['options']);
 
             foreach ($data['options'] as $option) {
+                if (isset($option['ea_key']) && $option['ea_key'] === 'vacations') {
+                    continue;
+                }
                 // update single option
                 $response['options'][] = $this->models->replace('ea_options', $option);
             }
@@ -3634,6 +3637,7 @@ class EAAjax
             'fullcalendar.public'           => '0',
             'fullcalendar.my_booking'       => '0',
             'fullcalendar.my_booking_full_calendar'       => '0',
+            'fullcalendar.visible_roles'    => '[]',
             'fullcalendar.event.show'       => '0',
             'fullcalendar.event.title_fields'       => '',
             'fullcalendar.event.template'   => '',

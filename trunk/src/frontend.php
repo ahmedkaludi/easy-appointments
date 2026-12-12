@@ -94,30 +94,51 @@ class Easy_EA_Frontend
             true
         );
 
+        // custom file upload script
+        $file_upload_version = file_exists(EA_PLUGIN_DIR . 'js/ea-file-upload.js')
+            ? filemtime(EA_PLUGIN_DIR . 'js/ea-file-upload.js')
+            : EASY_APPOINTMENTS_VERSION;
+        wp_register_script(
+            'ea-file-upload',
+            EA_PLUGIN_URL . 'js/ea-file-upload.js',
+            array('jquery'),
+            $file_upload_version,
+            true
+        );
+
         // frontend standard script
+        $front_end_version = file_exists(EA_PLUGIN_DIR . 'js/frontend.js')
+            ? filemtime(EA_PLUGIN_DIR . 'js/frontend.js')
+            : EASY_APPOINTMENTS_VERSION;
         wp_register_script(
             'ea-front-end',
             EA_PLUGIN_URL . 'js/frontend.js',
-            array('jquery', 'jquery-ui-datepicker', 'ea-datepicker-localization', 'moment', 'ea-masked'),
-            EASY_APPOINTMENTS_VERSION,
+            array('jquery', 'jquery-ui-datepicker', 'ea-datepicker-localization', 'moment', 'ea-masked', 'ea-file-upload'),
+            $front_end_version,
             true
         );
 
         // bootstrap script
+        $bootstrap_js_version = file_exists(EA_PLUGIN_DIR . 'components/bootstrap/js/bootstrap.js')
+            ? filemtime(EA_PLUGIN_DIR . 'components/bootstrap/js/bootstrap.js')
+            : EASY_APPOINTMENTS_VERSION;
         wp_register_script(
             'ea-bootstrap',
             EA_PLUGIN_URL . 'components/bootstrap/js/bootstrap.js',
-            array(),
-            EASY_APPOINTMENTS_VERSION,
+            array('jquery'),
+            $bootstrap_js_version,
             true
         );
 
-        // frontend standard script
+        // frontend bootstrap script
+        $front_bootstrap_version = file_exists(EA_PLUGIN_DIR . 'js/frontend-bootstrap.js')
+            ? filemtime(EA_PLUGIN_DIR . 'js/frontend-bootstrap.js')
+            : EASY_APPOINTMENTS_VERSION;
         wp_register_script(
             'ea-front-bootstrap',
             EA_PLUGIN_URL . 'js/frontend-bootstrap.js',
-            array('jquery', 'jquery-ui-datepicker', 'ea-datepicker-localization', 'moment', 'ea-masked'),
-            EASY_APPOINTMENTS_VERSION,
+            array('jquery', 'jquery-ui-datepicker', 'ea-datepicker-localization', 'moment', 'ea-masked', 'ea-file-upload'),
+            $front_bootstrap_version,
             true
         );
 
@@ -158,18 +179,24 @@ class Easy_EA_Frontend
             EASY_APPOINTMENTS_VERSION
         );
 
+        $front_css_version = file_exists(EA_PLUGIN_DIR . 'css/eafront.css')
+            ? filemtime(EA_PLUGIN_DIR . 'css/eafront.css')
+            : EASY_APPOINTMENTS_VERSION;
         wp_register_style(
             'ea-frontend-style',
             EA_PLUGIN_URL . 'css/eafront.css',
             array(),
-            EASY_APPOINTMENTS_VERSION
+            $front_css_version
         );
 
+        $bootstrap_css_version = file_exists(EA_PLUGIN_DIR . 'css/eafront-bootstrap.css')
+            ? filemtime(EA_PLUGIN_DIR . 'css/eafront-bootstrap.css')
+            : EASY_APPOINTMENTS_VERSION;
         wp_register_style(
             'ea-frontend-bootstrap',
             EA_PLUGIN_URL . 'css/eafront-bootstrap.css',
             array(),
-            EASY_APPOINTMENTS_VERSION
+            $bootstrap_css_version
         );
 
         $new_ui_version = file_exists(EA_PLUGIN_DIR . 'css/eafront-bootstrap-new-ui.css')
@@ -297,6 +324,18 @@ class Easy_EA_Frontend
         $settings['trans.weeks'] = __('week(s)', 'easy-appointments');
         $settings['trans.never'] = __('Never', 'easy-appointments');
         $settings['trans.min'] = __('min', 'easy-appointments');
+        $settings['trans.select-services'] = __('Select Services', 'easy-appointments');
+        $settings['trans.selected'] = __('selected', 'easy-appointments');
+        $settings['trans.total-duration'] = __('Total duration', 'easy-appointments');
+        $settings['trans.total-price'] = __('Total price', 'easy-appointments');
+        $settings['trans.feedback-title'] = __('How was your booking experience?', 'easy-appointments');
+        $settings['trans.feedback-subtitle'] = __('We would love your quick rating and feedback.', 'easy-appointments');
+        $settings['trans.feedback-comment-placeholder'] = __('Share your thoughts or suggestions (optional)...', 'easy-appointments');
+        $settings['trans.feedback-submit'] = __('Submit Feedback', 'easy-appointments');
+        $settings['trans.feedback-submitting'] = __('Submitting...', 'easy-appointments');
+        $settings['trans.feedback-skip'] = __('No thanks', 'easy-appointments');
+        $settings['trans.feedback-rating-required'] = __('Please select a star rating before submitting.', 'easy-appointments');
+        $settings['trans.feedback-thank-you'] = __('Thank you for your feedback!', 'easy-appointments');
         $settings['trans.wizard_step_service'] = __('Service', 'easy-appointments');
         $settings['trans.wizard_step_datetime'] = __('Date & Time', 'easy-appointments');
         $settings['trans.wizard_step_details'] = __('Details', 'easy-appointments');
@@ -309,11 +348,15 @@ class Easy_EA_Frontend
         $settings['trans.sidebar_step_datetime'] = __('Date & Time', 'easy-appointments');
         $settings['trans.sidebar_step_info'] = __('Your Information', 'easy-appointments');
         $settings['trans.sidebar_collapse'] = __('Collapse menu', 'easy-appointments');
+        $settings['trans.sidebar_expand'] = __('Expand menu', 'easy-appointments');
+        $settings['trans.step'] = __('Step', 'easy-appointments');
+        $settings['trans.of'] = __('of', 'easy-appointments');
         $settings['trans.continue'] = __('Continue', 'easy-appointments');
         $settings['trans.book-again'] = easy_ea_helper_polylang_trans($this->options->get_option_value('trans.book-again', __('Book New Appointment', 'easy-appointments')));
         $settings['trans.add-to-calendar'] = easy_ea_helper_polylang_trans($this->options->get_option_value('trans.add-to-calendar', __('Add to Google Calendar', 'easy-appointments')));
         $settings['trans.description'] = easy_ea_helper_polylang_trans($this->options->get_option_value('trans.description', __('Description', 'easy-appointments')));
-        $settings['trans.confirmation-title'] = !empty($settings['heading']) ? $settings['heading'] : __('Thank You for Booking!', 'easy-appointments');
+        $settings['trans.confirmation-title'] = $this->resolve_confirmation_title($settings);
+        $this->add_file_upload_translations($settings);
 
         $customCss = $settings['custom.css'];
         $customCss = wp_strip_all_tags($customCss);
@@ -512,12 +555,47 @@ class Easy_EA_Frontend
             } else if ($item->type == 'TEXTAREA') {
                 $msg = ($r) ? 'data-rule-required="true" data-msg-required="' . __('This field is required.', 'easy-appointments') . '"' : '';
                 $html .= '<textarea class="form-control custom-field" rows="3" style="height: auto;" name="' . $item->slug . '" ' . $msg . '></textarea>';
+            } else if ($item->type == 'FILE') {
+                $msg = ($r) ? 'data-rule-required="true" data-msg-required="' . esc_attr__('This field is required.', 'easy-appointments') . '"' : '';
+                $allowed_exts = !empty($item->mixed) && trim($item->mixed) !== '' ? trim($item->mixed) : 'pdf,jpg,jpeg,png,doc,docx';
+                $accept_parts = array_filter(array_map(function ($ext) {
+                    $clean = ltrim(trim($ext), '.');
+                    return $clean !== '' ? '.' . $clean : '';
+                }, explode(',', $allowed_exts)));
+                $accept_attr = implode(',', $accept_parts);
+                $max_mb = !empty($item->default_value) ? max(1, min(50, (int) $item->default_value)) : 5;
+
+                $html .= '<div class="ea-file-upload-wrap" data-field-id="' . esc_attr($item->id) . '" data-allowed="' . esc_attr($allowed_exts) . '" data-max-mb="' . esc_attr($max_mb) . '">';
+                $html .= '<input class="form-control custom-field dummy ea-file-input" type="file" name="' . esc_attr($item->slug) . '_file" accept="' . esc_attr($accept_attr) . '" ' . $msg . ' />';
+                $html .= '<input type="hidden" class="custom-field ea-file-value" name="' . esc_attr($item->slug) . '" value="" />';
+                $html .= '<div class="ea-file-hint">' . esc_html__('Allowed:', 'easy-appointments') . ' ' . esc_html($allowed_exts) . ' (' . esc_html__('Max size:', 'easy-appointments') . ' ' . esc_html($max_mb) . ' MB)</div>';
+                $html .= '<div class="ea-file-status" style="display:none;"></div>';
+                $html .= '</div>';
             }
 
             $html .= '</p>';
         }
 
         return $html;
+    }
+
+    /**
+     * Populate translatable strings used by custom FILE upload fields.
+     *
+     * @param array $settings Settings array passed to frontend JS.
+     */
+    private function add_file_upload_translations(&$settings)
+    {
+        $settings['trans.file-uploading']    = __('Uploading file...', 'easy-appointments');
+        $settings['trans.file-upload-error'] = __('File upload failed. Please try again.', 'easy-appointments');
+        /* translators: %s: comma-separated list of allowed file extensions */
+        $settings['trans.file-invalid-type'] = __('Invalid file type. Allowed: %s', 'easy-appointments');
+        /* translators: %s: maximum allowed file size in megabytes */
+        $settings['trans.file-too-large']    = __('File is too large. Maximum allowed size: %s MB', 'easy-appointments');
+        $settings['trans.file-remove']       = __('Remove', 'easy-appointments');
+        $settings['trans.file-wait-upload']  = __('Please wait for file upload to finish.', 'easy-appointments');
+        $settings['trans.file-allowed-types'] = __('Allowed:', 'easy-appointments');
+        $settings['trans.file-max-size']     = __('Max size:', 'easy-appointments');
     }
 
     private function output_inline_ea_settings($settings, $customCss)
@@ -552,6 +630,10 @@ class Easy_EA_Frontend
         $clean_settings['default_status_message'] = $default_status_message;
         $is_logged_in = is_user_logged_in();
         $clean_settings['is_user_logged_in'] = $is_logged_in ? 1 : 0;
+        $current_user_id = $is_logged_in ? get_current_user_id() : 0;
+        $clean_settings['form_storage_key'] = $current_user_id > 0
+            ? 'ea-form-options-u-' . substr(wp_hash('ea_form_storage_' . $current_user_id), 0, 12)
+            : 'ea-form-options-guest';
             
         $allow_customer_search = false;
 
@@ -979,6 +1061,18 @@ class Easy_EA_Frontend
         $settings['trans.weeks'] = __('week(s)', 'easy-appointments');
         $settings['trans.never'] = __('Never', 'easy-appointments');
         $settings['trans.min'] = __('min', 'easy-appointments');
+        $settings['trans.select-services'] = __('Select Services', 'easy-appointments');
+        $settings['trans.selected'] = __('selected', 'easy-appointments');
+        $settings['trans.total-duration'] = __('Total duration', 'easy-appointments');
+        $settings['trans.total-price'] = __('Total price', 'easy-appointments');
+        $settings['trans.feedback-title'] = __('How was your booking experience?', 'easy-appointments');
+        $settings['trans.feedback-subtitle'] = __('We would love your quick rating and feedback.', 'easy-appointments');
+        $settings['trans.feedback-comment-placeholder'] = __('Share your thoughts or suggestions (optional)...', 'easy-appointments');
+        $settings['trans.feedback-submit'] = __('Submit Feedback', 'easy-appointments');
+        $settings['trans.feedback-submitting'] = __('Submitting...', 'easy-appointments');
+        $settings['trans.feedback-skip'] = __('No thanks', 'easy-appointments');
+        $settings['trans.feedback-rating-required'] = __('Please select a star rating before submitting.', 'easy-appointments');
+        $settings['trans.feedback-thank-you'] = __('Thank you for your feedback!', 'easy-appointments');
         $settings['trans.wizard_step_service'] = __('Service', 'easy-appointments');
         $settings['trans.wizard_step_datetime'] = __('Date & Time', 'easy-appointments');
         $settings['trans.wizard_step_details'] = __('Details', 'easy-appointments');
@@ -991,11 +1085,15 @@ class Easy_EA_Frontend
         $settings['trans.sidebar_step_datetime'] = __('Date & Time', 'easy-appointments');
         $settings['trans.sidebar_step_info'] = __('Your Information', 'easy-appointments');
         $settings['trans.sidebar_collapse'] = __('Collapse menu', 'easy-appointments');
+        $settings['trans.sidebar_expand'] = __('Expand menu', 'easy-appointments');
+        $settings['trans.step'] = __('Step', 'easy-appointments');
+        $settings['trans.of'] = __('of', 'easy-appointments');
         $settings['trans.continue'] = __('Continue', 'easy-appointments');
         $settings['trans.book-again'] = easy_ea_helper_polylang_trans($this->options->get_option_value('trans.book-again', __('Book New Appointment', 'easy-appointments')));
         $settings['trans.add-to-calendar'] = easy_ea_helper_polylang_trans($this->options->get_option_value('trans.add-to-calendar', __('Add to Google Calendar', 'easy-appointments')));
         $settings['trans.description'] = easy_ea_helper_polylang_trans($this->options->get_option_value('trans.description', __('Description', 'easy-appointments')));
-        $settings['trans.confirmation-title'] = !empty($settings['heading']) ? $settings['heading'] : __('Thank You for Booking!', 'easy-appointments');
+        $settings['trans.confirmation-title'] = $this->resolve_confirmation_title($settings);
+        $this->add_file_upload_translations($settings);
 
         // datetime format
         $settings['time_format'] = $this->datetime->convert_to_moment_format(get_option('time_format', 'H:i'));
@@ -1347,6 +1445,24 @@ class Easy_EA_Frontend
             return 'expired';
         }
         return 'ok';
+    }
+
+    /**
+     * Resolve the thank-you screen confirmation title from saved settings or translation fallback.
+     *
+     * @param array $settings
+     * @return string
+     */
+    private function resolve_confirmation_title($settings)
+    {
+        $title = !empty($settings['trans.confirmation-title']) ? $settings['trans.confirmation-title'] : '';
+        if ($title === '' && !empty($settings['heading'])) {
+            $title = $settings['heading'];
+        }
+        if ($title === '' || $title === 'Thank You for Booking!') {
+            return __('Thank You for Booking!', 'easy-appointments');
+        }
+        return function_exists('pll__') ? pll__($title) : $title;
     }
 }
 

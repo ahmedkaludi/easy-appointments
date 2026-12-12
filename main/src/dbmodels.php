@@ -308,7 +308,7 @@ class EADBModels
 
             if (
                 isset($data['ea_key']) &&
-                $data['ea_key'] === 'customer_search_roles' &&
+                in_array($data['ea_key'], array('customer_search_roles', 'fullcalendar.visible_roles'), true) &&
                 $key === 'ea_value'
             ) {
                 if (is_array($value)) {
@@ -735,8 +735,13 @@ class EADBModels
     public function clear_options($type = 'default')
     {
         $table = $this->wpdb->prefix . 'ea_options';
-        /* phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared */
-        $query = $this->wpdb->prepare("DELETE FROM $table WHERE `type` = %s", $type);
+        if ($type === 'default') {
+            /* phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared */
+            $query = $this->wpdb->prepare("DELETE FROM $table WHERE `type` = %s OR `type` IS NULL OR `type` = ''", $type);
+        } else {
+            /* phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared */
+            $query = $this->wpdb->prepare("DELETE FROM $table WHERE `type` = %s", $type);
+        }
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.NotPrepared
         $this->wpdb->query($query);
     }

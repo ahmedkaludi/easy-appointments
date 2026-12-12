@@ -495,7 +495,7 @@ class EAAdminPanel
                 'wp-api',
                 'thickbox'
             ),
-            EASY_APPOINTMENTS_VERSION,
+            file_exists(EA_JS_DIR . 'admin.prod.js') ? filemtime(EA_JS_DIR . 'admin.prod.js') : EASY_APPOINTMENTS_VERSION,
             true
         );
 
@@ -637,14 +637,24 @@ class EAAdminPanel
         wp_enqueue_style('jquery-chosen');
         wp_enqueue_style('ea-admin-fonts-css');
 
-        $object_name = array(
-            'ajax_url'                  => admin_url( 'admin-ajax.php' ),
-            'ea_security_nonce'   => wp_create_nonce('ea_ajax_check_nonce'),
-        );
-        $object_name = apply_filters('easy_ea_localize_filter',$object_name,'ea_obj');
-        
-        wp_localize_script('ea-settings', 'ea_obj', $object_name);
+        $this->localize_ea_obj('ea-settings');
         // style editor
+    }
+
+    /**
+     * Localize shared AJAX URL and security nonce onto an admin script handle.
+     *
+     * @param string $handle Script handle.
+     */
+    protected function localize_ea_obj($handle)
+    {
+        $object_name = array(
+            'ajax_url'          => admin_url( 'admin-ajax.php' ),
+            'ea_security_nonce' => wp_create_nonce('ea_ajax_check_nonce'),
+        );
+        $object_name = apply_filters('easy_ea_localize_filter', $object_name, 'ea_obj');
+
+        wp_localize_script($handle, 'ea_obj', $object_name);
     }
 
     /**
@@ -659,6 +669,7 @@ class EAAdminPanel
         }
 
         wp_enqueue_script('ea-appointments');
+        $this->localize_ea_obj('ea-appointments');
         wp_enqueue_style('ea-admin-css');
         wp_enqueue_style('jquery-style');
         wp_enqueue_style('time-picker');
@@ -676,6 +687,7 @@ class EAAdminPanel
         }
 
         wp_enqueue_script('ea-appointments');
+        $this->localize_ea_obj('ea-appointments');
         wp_enqueue_style('ea-admin-css');
         wp_enqueue_style('jquery-style');
         wp_enqueue_style('time-picker');
@@ -842,6 +854,9 @@ class EAAdminPanel
             'easy_app_new_reports',
             array($this, 'new_reports_page')
         );
+
+        // Customer Feedback
+        $this->register_feedback_submenu();
 
         // Overview - report
         $page_report_suffix = add_submenu_page(
@@ -1020,7 +1035,271 @@ class EAAdminPanel
             array($this, 'reports_page')
         );
 
+        $this->register_feedback_submenu();
+
         add_action('load-' . $page_report_suffix, array($this, 'add_report_js'));
+    }
+
+    /**
+     * Register the Customer Feedback page route while keeping its menu item hidden when disabled.
+     */
+    protected function register_feedback_submenu()
+    {
+        $page_feedback_suffix = add_submenu_page(
+            'easy_app_top_level',
+            __('Customer Feedback', 'easy-appointments'),
+            __('Customer Feedback', 'easy-appointments'),
+            $this->user_capability_callback('manage_options', 'easy_app_feedback'),
+            'easy_app_feedback',
+            array($this, 'feedback_page')
+        );
+
+        if ((string) $this->options->get_option_value('feedback.enabled', '0') !== '1') {
+            remove_submenu_page('easy_app_top_level', 'easy_app_feedback');
+        }
+
+        if ($page_feedback_suffix) {
+            add_action('load-' . $page_feedback_suffix, array($this, 'add_feedback_js'));
+        }
+    }
+
+    /**
+     * Enqueue styles and scripts for the Customer Feedback admin page
+     */
+    public function add_feedback_js()
+    {
+        $base_dir = EA_PLUGIN_DIR . 'new-ui/assets/';
+        $base_url = EA_PLUGIN_URL . 'new-ui/assets/';
+        $is_old_ui = !class_exists('EA_UI_Switcher') || EA_UI_Switcher::is_old_ui();
+
+        $feedback_js_file = $base_dir . 'js/feedback.js';
+        $feedback_js_ver  = file_exists($feedback_js_file) ? filemtime($feedback_js_file) : EASY_APPOINTMENTS_VERSION;
+
+        if ($is_old_ui) {
+            wp_enqueue_style('ea-admin-awesome-css');
+            wp_enqueue_style('ea-admin-css');
+
+            wp_enqueue_script(
+                'ea-new-feedback-ui',
+                $base_url . 'js/feedback.js',
+                array('jquery'),
+                $feedback_js_ver,
+                true
+            );
+        } else {
+            $manage_css_file   = $base_dir . 'css/manage.css';
+            $feedback_css_file = $base_dir . 'css/feedback.css';
+            $common_js_file    = $base_dir . 'js/common.js';
+
+            $manage_css_ver   = file_exists($manage_css_file) ? filemtime($manage_css_file) : EASY_APPOINTMENTS_VERSION;
+            $feedback_css_ver = file_exists($feedback_css_file) ? filemtime($feedback_css_file) : EASY_APPOINTMENTS_VERSION;
+            $common_js_ver    = file_exists($common_js_file) ? filemtime($common_js_file) : EASY_APPOINTMENTS_VERSION;
+
+            wp_enqueue_style(
+                'ea-new-manage-ui',
+                $base_url . 'css/manage.css',
+                array(),
+                $manage_css_ver
+            );
+
+            wp_enqueue_style(
+                'ea-new-feedback-ui',
+                $base_url . 'css/feedback.css',
+                array('ea-new-manage-ui'),
+                $feedback_css_ver
+            );
+
+            wp_enqueue_script(
+                'ea-new-common-ui',
+                $base_url . 'js/common.js',
+                array('jquery'),
+                $common_js_ver,
+                true
+            );
+
+            wp_enqueue_script(
+                'ea-new-feedback-ui',
+                $base_url . 'js/feedback.js',
+                array('jquery', 'ea-new-common-ui'),
+                $feedback_js_ver,
+                true
+            );
+        }
+
+        wp_localize_script('ea-new-feedback-ui', 'eaNewFeedbackUI', array(
+            'ajaxUrl' => admin_url('admin-ajax.php'),
+            'nonce'   => wp_create_nonce('ea_feedback_admin'),
+            'i18n'    => array(
+                'delete'                => esc_html__('Delete', 'easy-appointments'),
+                'cancel'                => esc_html__('Cancel', 'easy-appointments'),
+                'deleteTitle'           => esc_html__('Delete Feedback', 'easy-appointments'),
+                'deleteSelectedTitle'   => esc_html__('Delete Feedback', 'easy-appointments'),
+                'confirmDelete'         => esc_html__('Are you sure you want to delete this feedback entry?', 'easy-appointments'),
+                /* translators: %d: number of feedback entries */
+                'confirmDeleteSelected' => esc_html__('Delete %d selected feedback entries?', 'easy-appointments'),
+                'deletedSuccess'        => esc_html__('Feedback deleted successfully.', 'easy-appointments'),
+                'genericError'          => esc_html__('Something went wrong. Please try again.', 'easy-appointments'),
+                'noResults'             => esc_html__('No customer feedback found.', 'easy-appointments'),
+            ),
+        ));
+    }
+
+    /**
+     * Collect query data and summary stats for the Customer Feedback admin page.
+     *
+     * @return array
+     */
+    protected function get_feedback_page_data()
+    {
+        global $wpdb;
+        $feedback_table  = $wpdb->prefix . 'ea_feedback';
+        $charset_collate = $wpdb->get_charset_collate();
+
+        // Ensure table exists before querying
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $feedback_table)) !== $feedback_table) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange
+            $sql = "CREATE TABLE {$feedback_table} (
+                id int(11) NOT NULL AUTO_INCREMENT,
+                appointment_id int(11) DEFAULT NULL,
+                user_id int(11) DEFAULT NULL,
+                customer_email varchar(255) DEFAULT NULL,
+                customer_name varchar(255) DEFAULT NULL,
+                service_id int(11) DEFAULT NULL,
+                worker_id int(11) DEFAULT NULL,
+                location_id int(11) DEFAULT NULL,
+                rating tinyint(1) NOT NULL,
+                comment text DEFAULT NULL,
+                created datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (id),
+                KEY feedback_user (user_id),
+                KEY feedback_email (customer_email),
+                KEY feedback_app (appointment_id)
+            ) {$charset_collate};";
+
+            require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+            dbDelta($sql);
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $rating_filter = isset($_GET['rating']) ? absint(wp_unslash($_GET['rating'])) : 0;
+        if ($rating_filter < 1 || $rating_filter > 5) {
+            $rating_filter = 0;
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $search = isset($_GET['s']) ? sanitize_text_field(wp_unslash($_GET['s'])) : '';
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $sort_by = isset($_GET['sortBy']) ? sanitize_key(wp_unslash($_GET['sortBy'])) : 'id';
+        $allowed_sort_columns = array(
+            'id'      => 'f.id',
+            'rating'  => 'f.rating',
+            'created' => 'f.created',
+        );
+        if (!array_key_exists($sort_by, $allowed_sort_columns)) {
+            $sort_by = 'id';
+        }
+        $order_column = $allowed_sort_columns[$sort_by];
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $sort_dir = (isset($_GET['sortDir']) && strtoupper(sanitize_text_field(wp_unslash($_GET['sortDir']))) === 'ASC') ? 'ASC' : 'DESC';
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $paged    = isset($_GET['paged']) ? max(1, absint(wp_unslash($_GET['paged']))) : 1;
+        $per_page = 20;
+        $offset   = ($paged - 1) * $per_page;
+
+        // Stats summary
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $stats = $wpdb->get_row("SELECT COUNT(*) AS total_count, COALESCE(AVG(rating), 0) AS avg_rating FROM {$wpdb->prefix}ea_feedback");
+
+        $where_clauses = array();
+        $where_args    = array();
+
+        if ($rating_filter > 0) {
+            $where_clauses[] = 'f.rating = %d';
+            $where_args[]    = $rating_filter;
+        }
+
+        if ($search !== '') {
+            $like = '%' . $wpdb->esc_like($search) . '%';
+            $where_clauses[] = '(f.customer_name LIKE %s OR f.customer_email LIKE %s OR f.comment LIKE %s OR s.name LIKE %s OR w.name LIKE %s OR l.name LIKE %s OR CAST(f.appointment_id AS CHAR) LIKE %s OR CAST(f.id AS CHAR) LIKE %s)';
+            $where_args      = array_merge($where_args, array($like, $like, $like, $like, $like, $like, $like, $like));
+        }
+
+        $where_sql = !empty($where_clauses) ? ' WHERE ' . implode(' AND ', $where_clauses) : '';
+
+        $joins_sql = "LEFT JOIN {$wpdb->prefix}ea_services s ON s.id = f.service_id
+            LEFT JOIN {$wpdb->prefix}ea_staff w ON w.id = f.worker_id
+            LEFT JOIN {$wpdb->prefix}ea_locations l ON l.id = f.location_id";
+
+        $count_sql = "SELECT COUNT(*) FROM {$wpdb->prefix}ea_feedback f {$joins_sql} {$where_sql}";
+        if (!empty($where_args)) {
+            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+            $count_sql = $wpdb->prepare($count_sql, $where_args);
+        }
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+        $filtered_total = (int) $wpdb->get_var($count_sql);
+        $total_pages    = max(1, (int) ceil($filtered_total / $per_page));
+        if ($paged > $total_pages) {
+            $paged  = $total_pages;
+            $offset = ($paged - 1) * $per_page;
+        }
+
+        $list_sql = "SELECT f.*, s.name AS service_name, w.name AS worker_name, l.name AS location_name
+            FROM {$wpdb->prefix}ea_feedback f
+            {$joins_sql}
+            {$where_sql}
+            ORDER BY {$order_column} {$sort_dir}
+            LIMIT %d OFFSET %d";
+        $query_args = array_merge($where_args, array($per_page, $offset));
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+        $rows = $wpdb->get_results($wpdb->prepare($list_sql, $query_args));
+
+        $is_enabled    = ((string) $this->options->get_option_value('feedback.enabled', '0') === '1');
+        $settings_slug = (class_exists('EA_UI_Switcher') && EA_UI_Switcher::is_new_ui()) ? 'easy_app_settings_new' : 'easy_app_settings';
+
+        return array(
+            'rows'          => is_array($rows) ? $rows : array(),
+            'rating_filter' => $rating_filter,
+            'search'        => $search,
+            'sort_by'       => $sort_by,
+            'sort_dir'      => $sort_dir,
+            'paged'         => $paged,
+            'total_pages'   => $total_pages,
+            'is_enabled'    => $is_enabled,
+            'settings_url'  => admin_url('admin.php?page=' . $settings_slug),
+            'total_count'   => (int) ($stats ? $stats->total_count : 0),
+            'avg_rating'    => number_format((float) ($stats ? $stats->avg_rating : 0), 1),
+            'base_args'     => array(
+                'page'    => 'easy_app_feedback',
+                'rating'  => $rating_filter,
+                's'       => $search,
+                'sortBy'  => $sort_by,
+                'sortDir' => $sort_dir,
+            ),
+        );
+    }
+
+    /**
+     * Render Customer Feedback admin page
+     */
+    public function feedback_page()
+    {
+        if ($this->is_asp_tags_are_on()) {
+            require_once EA_SRC_DIR . 'templates/asp_tag_message.tpl.php';
+            return;
+        }
+
+        $feedback_data = $this->get_feedback_page_data();
+
+        if (!class_exists('EA_UI_Switcher') || EA_UI_Switcher::is_old_ui()) {
+            require_once EA_SRC_DIR . 'templates/feedback.classic.tpl.php';
+            return;
+        }
+
+        require_once EA_SRC_DIR . 'templates/feedback.tpl.php';
     }
 
     /**

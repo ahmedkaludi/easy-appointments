@@ -19,13 +19,487 @@
     }
 
     jQuery.extend(Plugin.prototype, {
+        isMultiServiceEnabled: function () {
+            return typeof ea_settings !== 'undefined' && ea_settings['services.allow_multiple'] === '1';
+        },
+
+        getSelectedServiceIds: function () {
+            if (!this.isMultiServiceEnabled()) {
+                var v = this.$element.find('select[name="service"], [name="service"]').first().val();
+                return v ? [String(v)] : [];
+            }
+
+            if (Array.isArray(this.selectedServiceIds)) {
+                return this.selectedServiceIds.slice();
+            }
+
+            var rawVal = this.$element.find('select[name="service"], [name="service"]').first().val();
+            if (!rawVal) {
+                return [];
+            }
+
+            return String(rawVal).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+        },
+
+        getSelectedServiceCsv: function () {
+            return this.getSelectedServiceIds().join(',');
+        },
+
+        getSelectedServicesMeta: function () {
+            var $select = this.$element.find('select[name="service"], [name="service"]').first();
+            var ids = this.getSelectedServiceIds();
+            var names = [];
+            var rawNames = [];
+            var descriptions = [];
+            var totalPrice = 0;
+            var totalDuration = 0;
+
+            ids.forEach(function (id) {
+                var $opt = $select.find('option').filter(function () {
+                    return String(jQuery(this).val()) === String(id);
+                }).first();
+                if (!$opt.length) return;
+                var text = $opt.text().trim();
+                var rawName = $opt.data('raw-name') || text;
+                if (text) names.push(text);
+                if (rawName) rawNames.push(rawName);
+                var p = parseFloat($opt.data('price'));
+                if (!isNaN(p)) totalPrice += p;
+                var d = parseInt($opt.data('duration'), 10);
+                if (!isNaN(d)) totalDuration += d;
+                var desc = $opt.data('description');
+                if (desc) descriptions.push(desc);
+            });
+
+            return {
+                count: names.length,
+                namesText: names.join(', '),
+                rawNamesText: rawNames.join(', '),
+                price: Math.round(totalPrice * 100) / 100,
+                duration: totalDuration,
+                descriptions: descriptions.join('<br>')
+            };
+        },
+
+        onMultiServiceChanged: function () {
+            var $select = this.$element.find('select[name="service"], [name="service"]').first();
+            var ids = this.getSelectedServiceIds();
+            $select.val(ids.length ? ids[0] : '');
+            this.getNextOptions({ target: $select[0] });
+        },
+
+        initStandardMultiServiceBox: function () {
+            var plugin = this;
+            var $select = plugin.$element.find('select[name="service"]').first();
+            if (!$select.length || $select.next('.ea-multi-service-wrap').length) {
+                return;
+            }
+
+            $select.addClass('ea-service-select-hidden');
+
+            var $wrap = jQuery(
+                '<div class="ea-multi-service-wrap">' +
+                    '<div class="ea-multi-service-list"></div>' +
+                    '<div class="ea-multi-service-summary" style="display:none;"></div>' +
+                '</div>'
+            );
+            $select.after($wrap);
+
+            function renderBoxes() {
+                var $list = $wrap.find('.ea-multi-service-list');
+                $list.empty();
+
+                var validValues = [];
+                $select.find('option').each(function () {
+                    var v = String(jQuery(this).val() || '');
+                    if (v !== '') validValues.push(v);
+                });
+
+                if (!Array.isArray(plugin.selectedServiceIds)) {
+                    var pre = $select.val();
+                    plugin.selectedServiceIds = (pre && validValues.indexOf(String(pre)) !== -1) ? [String(pre)] : [];
+                } else {
+                    plugin.selectedServiceIds = plugin.selectedServiceIds.filter(function (id) {
+                        return validValues.indexOf(String(id)) !== -1;
+                    });
+                }
+
+                $select.find('option').each(function () {
+                    var $opt = jQuery(this);
+                    var val = $opt.attr('value') !== undefined ? String($opt.attr('value')) : String($opt.val() || '');
+                    if (val === '') {
+                        return;
+                    }
+                    var labelText = $opt.data('raw-name') || $opt.text().trim();
+                    var dur = parseInt($opt.data('duration'), 10);
+                    var price = $opt.data('price');
+                    var currency = $select.data('currency') || ea_settings['trans.currency'] || '';
+                    var metaParts = [];
+                    if (!isNaN(dur) && dur > 0) metaParts.push(dur + ' ' + (ea_settings['trans.min'] || 'min'));
+                    if (price !== undefined && price !== '' && ea_settings['price.hide'] !== '1' && ea_settings['price.hide.service'] !== '1') {
+                        var dispPrice = (ea_settings['hide.decimal_in_price'] == '1' && !isNaN(price)) ? Math.round(price) : price;
+                        metaParts.push(ea_settings['currency.before'] === '1' ? (currency + dispPrice) : (dispPrice + currency));
+                    }
+
+                    var checked = plugin.selectedServiceIds.indexOf(val) !== -1;
+                    var $item = jQuery(
+                        '<label class="ea-multi-service-item' + (checked ? ' is-selected' : '') + '">' +
+                            '<span class="ea-multi-service-left">' +
+                                '<input type="checkbox" value="' + _.escape(val) + '"' + (checked ? ' checked' : '') + ' />' +
+                                '<span class="ea-multi-service-name">' + _.escape(labelText) + '</span>' +
+                            '</span>' +
+                            (metaParts.length ? '<span class="ea-multi-service-meta">' + _.escape(metaParts.join(' · ')) + '</span>' : '') +
+                        '</label>'
+                    );
+
+                    $item.find('input[type="checkbox"]').on('change', function () {
+                        var idVal = String(jQuery(this).val());
+                        var idx = plugin.selectedServiceIds.indexOf(idVal);
+                        if (jQuery(this).is(':checked')) {
+                            if (idx === -1) plugin.selectedServiceIds.push(idVal);
+                            $item.addClass('is-selected');
+                        } else {
+                            if (idx !== -1) plugin.selectedServiceIds.splice(idx, 1);
+                            $item.removeClass('is-selected');
+                        }
+                        updateSummary();
+                        plugin.onMultiServiceChanged();
+                    });
+
+                    $list.append($item);
+                });
+
+                updateSummary();
+            }
+
+            function updateSummary() {
+                var $summary = $wrap.find('.ea-multi-service-summary');
+                var meta = plugin.getSelectedServicesMeta();
+                if (meta.count === 0) {
+                    $summary.hide().empty();
+                    return;
+                }
+                var currency = ea_settings['trans.currency'] || '';
+                var dispPrice = (ea_settings['hide.decimal_in_price'] == '1') ? Math.round(meta.price) : meta.price;
+                var parts = [meta.count + ' ' + (ea_settings['trans.selected'] || 'selected')];
+                if (meta.duration > 0) {
+                    parts.push(meta.duration + ' ' + (ea_settings['trans.min'] || 'min'));
+                }
+                if (ea_settings['price.hide'] !== '1' && ea_settings['price.hide.service'] !== '1') {
+                    parts.push(ea_settings['currency.before'] === '1' ? (currency + dispPrice) : (dispPrice + currency));
+                }
+                $summary.text(parts.join(' · ')).show();
+            }
+
+            if (window.MutationObserver && $select[0]) {
+                var stdObserver = new MutationObserver(function () {
+                    renderBoxes();
+                });
+                stdObserver.observe($select[0], { childList: true });
+            }
+
+            renderBoxes();
+        },
+
+        isInfiniteConnection: function (conn) {
+            if (!conn || !conn.day_to || conn.day_to === '0000-00-00') {
+                return true;
+            }
+            var startStr = (conn.day_from && conn.day_from !== '0000-00-00') ? conn.day_from : moment().format('YYYY-MM-DD');
+            var mFrom = moment(startStr, 'YYYY-MM-DD', true);
+            var mTo   = moment(conn.day_to, 'YYYY-MM-DD', true);
+            if (!mFrom.isValid() || !mTo.isValid()) {
+                return false;
+            }
+            return mTo.diff(mFrom, 'years', true) >= 10;
+        },
+
+        parseDateStringLocal: function (str) {
+            if (!str || str === '0000-00-00') return null;
+            var parts = String(str).split('-');
+            if (parts.length !== 3) return null;
+            var y = parseInt(parts[0], 10);
+            var m = parseInt(parts[1], 10) - 1;
+            var d = parseInt(parts[2], 10);
+            if (isNaN(y) || isNaN(m) || isNaN(d)) return null;
+            return new Date(y, m, d);
+        },
+
+        resolveSettingDateBound: function (settingVal, fallbackToday) {
+            var now = new Date();
+            var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            if (settingVal === null || typeof settingVal === 'undefined' || settingVal === '') {
+                return fallbackToday ? today : null;
+            }
+            if (typeof settingVal === 'number' || /^-?\d+$/.test(String(settingVal).trim())) {
+                var d = new Date(today.getTime());
+                d.setDate(d.getDate() + parseInt(settingVal, 10));
+                return d;
+            }
+            var parsed = this.parseDateStringLocal(String(settingVal).trim());
+            if (parsed) {
+                return parsed;
+            }
+            return fallbackToday ? today : null;
+        },
+
+        getConnectionDateBounds: function () {
+            var baseMin = this.resolveSettingDateBound(ea_settings.min_date, true);
+            var hasExplicitMax = !(ea_settings.max_date === null || typeof ea_settings.max_date === 'undefined' || ea_settings.max_date === '');
+            var baseMax = hasExplicitMax ? this.resolveSettingDateBound(ea_settings.max_date, false) : null;
+
+            var locationId = this.$element.find('[name="location"]').val();
+            var serviceCsv = this.getSelectedServiceCsv();
+            var workerId   = this.$element.find('[name="worker"]').val();
+
+            if (typeof ea_connections === 'undefined' || !Array.isArray(ea_connections) || ea_connections.length === 0 || !locationId || !serviceCsv || !workerId) {
+                return { minDate: baseMin, maxDate: hasExplicitMax ? (baseMax || ea_settings.max_date) : null };
+            }
+
+            var serviceIdList = this.isMultiServiceEnabled() ? this.getSelectedServiceIds() : [String(serviceCsv)];
+            var now = new Date();
+            var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+            var plugin = this;
+
+            var overallConnMin = null;
+            var overallConnMax = null;
+
+            for (var sIdx = 0; sIdx < serviceIdList.length; sIdx++) {
+                var reqSid = serviceIdList[sIdx];
+                var svcMin = null;
+                var svcMax = null;
+                var svcHasInfinite = false;
+                var matchedCount = 0;
+
+                for (var cIdx = 0; cIdx < ea_connections.length; cIdx++) {
+                    var conn = ea_connections[cIdx];
+                    if (conn.location == locationId && conn.service == reqSid && conn.worker == workerId) {
+                        matchedCount++;
+
+                        if (parseInt(conn.repeat_week, 10) === -1) {
+                            svcMin = (!svcMin || tomorrow < svcMin) ? new Date(tomorrow.getTime()) : svcMin;
+                            if (!svcHasInfinite) {
+                                svcMax = (!svcMax || tomorrow > svcMax) ? new Date(tomorrow.getTime()) : svcMax;
+                            }
+                            continue;
+                        }
+
+                        var cFrom = plugin.parseDateStringLocal(conn.day_from);
+                        if (cFrom) {
+                            svcMin = (!svcMin || cFrom < svcMin) ? cFrom : svcMin;
+                        }
+
+                        if (plugin.isInfiniteConnection(conn)) {
+                            svcHasInfinite = true;
+                            svcMax = null;
+                        } else if (!svcHasInfinite) {
+                            var cTo = plugin.parseDateStringLocal(conn.day_to);
+                            if (cTo && (!svcMax || cTo > svcMax)) {
+                                svcMax = cTo;
+                            }
+                        }
+                    }
+                }
+
+                if (matchedCount === 0) {
+                    continue;
+                }
+
+                if (svcMin && (!overallConnMin || svcMin > overallConnMin)) {
+                    overallConnMin = svcMin;
+                }
+                if (!svcHasInfinite && svcMax) {
+                    if (!overallConnMax || svcMax < overallConnMax) {
+                        overallConnMax = svcMax;
+                    }
+                }
+            }
+
+            var finalMin = baseMin || today;
+            if (overallConnMin && overallConnMin > finalMin) {
+                finalMin = overallConnMin;
+            }
+
+            var finalMax = null;
+            if (overallConnMax) {
+                finalMax = (baseMax && baseMax < overallConnMax) ? baseMax : overallConnMax;
+            } else if (hasExplicitMax) {
+                finalMax = baseMax || ea_settings.max_date;
+            }
+
+            return { minDate: finalMin, maxDate: finalMax };
+        },
+
+        applyConnectionDateBounds: function () {
+            var $date = this.$element.find('.date');
+            if (!$date.length || !$date.hasClass('hasDatepicker')) {
+                return;
+            }
+            var bounds = this.getConnectionDateBounds();
+            var minKey = bounds.minDate instanceof Date ? bounds.minDate.getTime() : String(bounds.minDate);
+            var maxKey = bounds.maxDate instanceof Date ? bounds.maxDate.getTime() : String(bounds.maxDate);
+            var key = minKey + '|' + maxKey;
+            if (this._lastDateBoundsKey === key) {
+                return;
+            }
+            this._lastDateBoundsKey = key;
+            $date.datepicker('option', { minDate: bounds.minDate, maxDate: bounds.maxDate });
+        },
+
+        hasLocalFeedbackSubmitted: function (email) {
+            if (typeof localStorage === 'undefined') {
+                return false;
+            }
+            try {
+                var raw = localStorage.getItem('ea_feedback_submitted_users');
+                var list = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(list)) return false;
+                var key = email ? String(email).trim().toLowerCase() : '__anon__';
+                return list.indexOf(key) !== -1;
+            } catch (e) {
+                return false;
+            }
+        },
+
+        markLocalFeedbackSubmitted: function (email) {
+            if (typeof localStorage === 'undefined') {
+                return;
+            }
+            try {
+                var raw = localStorage.getItem('ea_feedback_submitted_users');
+                var list = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(list)) list = [];
+                var key = email ? String(email).trim().toLowerCase() : '__anon__';
+                if (list.indexOf(key) === -1) {
+                    list.push(key);
+                    localStorage.setItem('ea_feedback_submitted_users', JSON.stringify(list));
+                }
+            } catch (e) {}
+        },
+
+        renderCustomerFeedbackBox: function (response) {
+            var plugin = this;
+            if (typeof ea_settings === 'undefined' || ea_settings['feedback.enabled'] !== '1') {
+                return;
+            }
+            if (!response || response.ask_feedback !== true || !response.appointment_id || !response.feedback_token) {
+                return;
+            }
+            var custEmail = response.feedback_email || '';
+            if (plugin.hasLocalFeedbackSubmitted(custEmail)) {
+                return;
+            }
+
+            plugin.$element.find('#ea-feedback-box').remove();
+
+            var $box = jQuery(
+                '<div id="ea-feedback-box" class="ea-feedback-card">' +
+                    '<h4 class="ea-feedback-title">' + _.escape(ea_settings['trans.feedback-title'] || 'How was your booking experience?') + '</h4>' +
+                    '<p class="ea-feedback-subtitle">' + _.escape(ea_settings['trans.feedback-subtitle'] || 'We would love your quick rating and feedback.') + '</p>' +
+                    '<div class="ea-feedback-stars" role="radiogroup" aria-label="Rating">' +
+                        '<button type="button" class="ea-feedback-star" data-rating="1" aria-label="1 star">&#9733;</button>' +
+                        '<button type="button" class="ea-feedback-star" data-rating="2" aria-label="2 stars">&#9733;</button>' +
+                        '<button type="button" class="ea-feedback-star" data-rating="3" aria-label="3 stars">&#9733;</button>' +
+                        '<button type="button" class="ea-feedback-star" data-rating="4" aria-label="4 stars">&#9733;</button>' +
+                        '<button type="button" class="ea-feedback-star" data-rating="5" aria-label="5 stars">&#9733;</button>' +
+                    '</div>' +
+                    '<textarea class="ea-feedback-comment" rows="3" maxlength="1000" placeholder="' + _.escape(ea_settings['trans.feedback-comment-placeholder'] || 'Share your thoughts or suggestions (optional)...') + '"></textarea>' +
+                    '<div class="ea-feedback-error" style="display:none;"></div>' +
+                    '<div class="ea-feedback-actions">' +
+                        '<button type="button" class="ea-feedback-submit">' + _.escape(ea_settings['trans.feedback-submit'] || 'Submit Feedback') + '</button>' +
+                        '<button type="button" class="ea-feedback-skip">' + _.escape(ea_settings['trans.feedback-skip'] || 'No thanks') + '</button>' +
+                    '</div>' +
+                '</div>'
+            );
+
+            var $successBox = plugin.$element.find('#ea-success-box:visible');
+            if ($successBox.length) {
+                var $btns = $successBox.find('#ea-overview-buttons');
+                if ($btns.length) {
+                    $btns.before($box);
+                } else {
+                    $successBox.append($box);
+                }
+            } else {
+                var $final = plugin.$element.find('.step.final');
+                if ($final.length) {
+                    $final.append($box);
+                } else {
+                    plugin.$element.append($box);
+                }
+            }
+
+            var selectedRating = 0;
+            function paintStars(upto) {
+                $box.find('.ea-feedback-star').each(function () {
+                    var r = parseInt(jQuery(this).data('rating'), 10);
+                    jQuery(this).toggleClass('is-active', r <= upto);
+                });
+            }
+
+            $box.on('mouseenter', '.ea-feedback-star', function () {
+                paintStars(parseInt(jQuery(this).data('rating'), 10));
+            }).on('mouseleave', '.ea-feedback-stars', function () {
+                paintStars(selectedRating);
+            }).on('click', '.ea-feedback-star', function (e) {
+                e.preventDefault();
+                selectedRating = parseInt(jQuery(this).data('rating'), 10);
+                paintStars(selectedRating);
+                $box.find('.ea-feedback-error').hide().text('');
+            });
+
+            $box.on('click', '.ea-feedback-skip', function (e) {
+                e.preventDefault();
+                $box.fadeOut(150, function () { $box.remove(); });
+            });
+
+            $box.on('click', '.ea-feedback-submit', function (e) {
+                e.preventDefault();
+                if (selectedRating < 1 || selectedRating > 5) {
+                    $box.find('.ea-feedback-error').text(ea_settings['trans.feedback-rating-required'] || 'Please select a star rating before submitting.').show();
+                    return;
+                }
+                var $btn = jQuery(this);
+                $btn.prop('disabled', true).text(ea_settings['trans.feedback-submitting'] || 'Submitting...');
+                $box.find('.ea-feedback-error').hide();
+
+                jQuery.post(ea_ajaxurl, {
+                    action: 'ea_submit_feedback',
+                    check: ea_settings['check'],
+                    appointment_id: response.appointment_id,
+                    feedback_token: response.feedback_token,
+                    feedback_email: response.feedback_email || '',
+                    feedback_name: response.feedback_name || '',
+                    rating: selectedRating,
+                    comment: $box.find('.ea-feedback-comment').val()
+                }, function (res) {
+                    plugin.markLocalFeedbackSubmitted(custEmail);
+                    $box.html(
+                        '<div class="ea-feedback-thanks">' +
+                            '<span class="ea-feedback-thanks-icon">&#10003;</span> ' +
+                            '<span>' + _.escape(ea_settings['trans.feedback-thank-you'] || 'Thank you for your feedback!') + '</span>' +
+                        '</div>'
+                    );
+                }, 'json').fail(function (xhr) {
+                    var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : (ea_settings['trans.internal-error'] || 'Internal error. Please try again later.');
+                    $box.find('.ea-feedback-error').text(msg).show();
+                    $btn.prop('disabled', false).text(ea_settings['trans.feedback-submit'] || 'Submit Feedback');
+                });
+            });
+        },
+
         vacation: function(workerId, day, serviceId) {
             serviceId = serviceId || null;
             var response = [true, day, ''];
+            var serviceIds = serviceId ? String(serviceId).split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
 
             if (typeof ea_service_start_data !== 'undefined') {
                 jQuery.each(ea_service_start_data, function(index, service_start_data) {
-                    if (serviceId == service_start_data.id && jQuery.inArray(day, service_start_data.booking_date_skip) !== -1) {
+                    var matchesService = serviceIds.length > 0
+                        ? (serviceIds.indexOf(String(service_start_data.id)) !== -1)
+                        : (serviceId == service_start_data.id);
+                    if (matchesService && jQuery.inArray(day, service_start_data.booking_date_skip) !== -1) {
                         response = [false, 'blocked vacation', (ea_settings['trans.not-available'] || 'Not Available')];
                     }
                 });
@@ -43,6 +517,11 @@
             if (!Array.isArray(ea_vacations) || ea_vacations.length === 0) {
                 return response;
             }
+
+            if (!window.ea_partial_vacations) window.ea_partial_vacations = [];
+            window.ea_partial_vacations = window.ea_partial_vacations.filter(function(v) {
+                return !(v.day === day && v.workerId == workerId);
+            });
 
             jQuery.each(ea_vacations, function(index, vacation) {
                 // Check events
@@ -87,20 +566,16 @@
                 }
 
                 if (isPartial && rawStart && rawEnd) {
-                    var startTime = moment(rawStart, ['HH:mm', 'H:mm', 'HH:mm:ss']);
+                    var startTime = moment(rawStart, ['HH:mm', 'H:mm', 'HH:mm:ss'], true);
                     if (!startTime.isValid()) {
                         startTime = moment(rawStart);
                     }
-                    var endTime = moment(rawEnd, ['HH:mm', 'H:mm', 'HH:mm:ss']);
+                    var endTime = moment(rawEnd, ['HH:mm', 'H:mm', 'HH:mm:ss'], true);
                     if (!endTime.isValid()) {
                         endTime = moment(rawEnd);
                     }
 
                     if (startTime.isValid() && endTime.isValid()) {
-                        if (!window.ea_partial_vacations) window.ea_partial_vacations = [];
-                        window.ea_partial_vacations = window.ea_partial_vacations.filter(function(v) {
-                            return !(v.day === day && v.workerId == workerId);
-                        });
                         window.ea_partial_vacations.push({
                             day: day,
                             start: startTime.format('HH:mm'),
@@ -158,6 +633,10 @@
                 return;
             }
 
+            if (this.isMultiServiceEnabled()) {
+                this.initStandardMultiServiceBox();
+            }
+
             this.$element.find('.ea-phone-number-part, .ea-phone-country-code-part').change(function() {
                 plugin.parsePhoneField($(this));
             });
@@ -206,7 +685,7 @@
 
                     var dateString = date.getFullYear() + '-' + month + '-' + days;
                     var locationId = plugin.$element.find('[name="location"]').val();
-                    var serviceId = plugin.$element.find('[name="service"]').val();
+                    var serviceId = plugin.getSelectedServiceCsv();
                     var workerId = plugin.$element.find('[name="worker"]').val();
 
                     // Filter connection working days
@@ -214,8 +693,9 @@
                         if (locationId && serviceId && workerId) {
                             var dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
                             var dayName = dayNames[date.getDay()];
-                            var isWorkingDay = false;
-                            var hasTomorrowOnly = false;
+                            var serviceIdList = plugin.isMultiServiceEnabled() ? plugin.getSelectedServiceIds() : [String(serviceId)];
+                            var allServicesWorking = true;
+                            var anyTomorrowOnlyMismatch = false;
 
                             // Calculate tomorrow's date string
                             var now = new Date();
@@ -224,35 +704,48 @@
                                 (tomorrow.getMonth() + 1 < 10 ? '0' : '') + (tomorrow.getMonth() + 1) + '-' +
                                 (tomorrow.getDate() < 10 ? '0' : '') + tomorrow.getDate();
 
-                            jQuery.each(ea_connections, function(i, conn) {
-                                if (conn.location == locationId && conn.service == serviceId && conn.worker == workerId) {
-                                    if (conn.day_from && dateString < conn.day_from) return true;
-                                    if (conn.day_to && dateString > conn.day_to) return true;
+                            jQuery.each(serviceIdList, function(idx, reqServiceId) {
+                                var isWorkingDay = false;
+                                var hasTomorrowOnly = false;
 
-                                    // "Tomorrow Only" connection: only allow tomorrow's date
-                                    if (parseInt(conn.repeat_week, 10) === -1) {
-                                        hasTomorrowOnly = true;
-                                        if (dateString === tomorrowStr) {
-                                            isWorkingDay = true;
-                                        }
-                                        return false;
-                                    }
+                                jQuery.each(ea_connections, function(i, conn) {
+                                    if (conn.location == locationId && conn.service == reqServiceId && conn.worker == workerId) {
+                                        if (conn.day_from && conn.day_from !== '0000-00-00' && dateString < conn.day_from) return true;
+                                        if (conn.day_to && conn.day_to !== '0000-00-00' && dateString > conn.day_to) return true;
 
-                                    if (conn.day_of_week) {
-                                        var daysArr = conn.day_of_week.split(',').map(function(s) { return s.trim(); });
-                                        if (jQuery.inArray(dayName, daysArr) !== -1) {
-                                            isWorkingDay = true;
+                                        // "Tomorrow Only" connection: only allow tomorrow's date
+                                        if (parseInt(conn.repeat_week, 10) === -1) {
+                                            hasTomorrowOnly = true;
+                                            if (dateString === tomorrowStr) {
+                                                isWorkingDay = true;
+                                            }
                                             return false;
                                         }
+
+                                        if (conn.day_of_week) {
+                                            var daysArr = conn.day_of_week.split(',').map(function(s) { return s.trim(); });
+                                            if (jQuery.inArray(dayName, daysArr) !== -1) {
+                                                isWorkingDay = true;
+                                                return false;
+                                            }
+                                        }
                                     }
+                                });
+
+                                if (hasTomorrowOnly && !isWorkingDay) {
+                                    anyTomorrowOnlyMismatch = true;
+                                }
+                                if (!isWorkingDay) {
+                                    allServicesWorking = false;
+                                    return false;
                                 }
                             });
 
-                            if (hasTomorrowOnly && !isWorkingDay) {
+                            if (anyTomorrowOnlyMismatch) {
                                 return [false, 'tomorrow-only', (ea_settings['trans.tomorrow-only'] || 'Only tomorrow is available for booking')];
                             }
 
-                            if (!isWorkingDay) {
+                            if (!allServicesWorking) {
                                 return [false, 'not-working', (ea_settings['trans.not-working'] || 'Not Working')];
                             }
                         }
@@ -264,6 +757,7 @@
 
             // hide options with one choiche
             this.hideDefault();
+            this.applyConnectionDateBounds();
 
             // time is selected
             this.$element.find('.time').on('click', '.time-value', function (event) {
@@ -290,12 +784,19 @@
                     var booking_data = {};
 
                     booking_data.location = plugin.$element.find('[name="location"] > option:selected').text();
-                    booking_data.service = plugin.$element.find('[name="service"] > option:selected').text();
                     booking_data.worker = plugin.$element.find('[name="worker"] > option:selected').text();
                     booking_data.date = plugin.$element.find('.date').datepicker().val();
                     booking_data.time = plugin.$element.find('.selected-time').data('val');
-                    booking_data.price = plugin.$element.find('[name="service"] > option:selected').data('price');
-                    booking_data.service_description = plugin.$element.find('[name="service"] > option:selected').data('description') || '';
+                    if (plugin.isMultiServiceEnabled()) {
+                        var meta = plugin.getSelectedServicesMeta();
+                        booking_data.service = meta.namesText;
+                        booking_data.price = meta.price;
+                        booking_data.service_description = meta.descriptions;
+                    } else {
+                        booking_data.service = plugin.$element.find('[name="service"] > option:selected').text();
+                        booking_data.price = plugin.$element.find('[name="service"] > option:selected').data('price');
+                        booking_data.service_description = plugin.$element.find('[name="service"] > option:selected').data('description') || '';
+                    }
 
                     var format = ea_settings['date_format'] + ' ' + ea_settings['time_format'];
                     booking_data.date_time = moment(booking_data.date + ' ' + booking_data.time, ea_settings['default_datetime_format']).format(format);
@@ -355,6 +856,15 @@
                     return false;
                 }
                 $element.toggleClass('selected-time');
+                return true;
+            }
+
+            if (plugin.isMultiServiceEnabled()) {
+                if ($element.hasClass('time-disabled')) {
+                    return false;
+                }
+                $element.parent().children().removeClass('selected-time');
+                $element.addClass('selected-time');
                 return true;
             }
 
@@ -582,6 +1092,7 @@
         },
         // get All previus step options
         getPrevousOptions: function (element) {
+            var plugin = this;
             var step = element.parents('.step');
 
             var options = {};
@@ -590,8 +1101,10 @@
 
             data_prev.each(function (index, elem) {
                 var option = jQuery(elem).find('select,input').first();
-
-                options[jQuery(option).data('c')] = option.val();
+                var key = jQuery(option).data('c');
+                if (key) {
+                    options[key] = (key === 'service' && plugin.isMultiServiceEnabled()) ? plugin.getSelectedServiceCsv() : option.val();
+                }
             });
 
             return options;
@@ -600,42 +1113,57 @@
          * Get next select option
          */
         getNextOptions: function (event) {
+            var plugin = this;
             var current = jQuery(event.target);
             var currentCategory = current.data('c');
             var isLocationOrService = (currentCategory === 'location' || currentCategory === 'service');
+            var currentValue = (currentCategory === 'service' && this.isMultiServiceEnabled())
+                ? this.getSelectedServiceCsv()
+                : current.val();
 
             var step = current.parent('.step');
 
             var $date = this.$element.find('.date');
             if ($date.hasClass('hasDatepicker')) {
+                this.applyConnectionDateBounds();
                 $date.datepicker('refresh');
             }
+
+            if (this._dateReq && this._dateReq.readyState !== 4) {
+                this._dateReq.abort();
+            }
+            this._dateReqToken = (this._dateReqToken || 0) + 1;
+            this.$element.find('.time').empty();
 
             // blur next options
             this.blurNextSteps(step, isLocationOrService);
 
             // nothing selected
-            if (current.val() === '') {
+            if (!currentValue || currentValue === '') {
                 return;
             }
 
             var options = {};
 
-            options[currentCategory] = current.val();
+            options[currentCategory] = currentValue;
 
             var data_prev = step.prevAll('.step');
 
             data_prev.each(function (index, elem) {
                 var input_field = jQuery(elem).find('.filter').filter('input, select');
-
-                options[jQuery(input_field).data('c')] = input_field.val();
+                var key = jQuery(input_field).data('c');
+                if (key) {
+                    options[key] = (key === 'service' && plugin.isMultiServiceEnabled()) ? plugin.getSelectedServiceCsv() : input_field.val();
+                }
             });
 
             // hidden
             this.$element.find('.step:hidden').each(function (index, elem) {
                 var option = jQuery(elem).find('select,input').first();
-
-                options[jQuery(option).data('c')] = option.val();
+                var key = jQuery(option).data('c');
+                if (key) {
+                    options[key] = (key === 'service' && plugin.isMultiServiceEnabled()) ? plugin.getSelectedServiceCsv() : option.val();
+                }
             });
 
             //only visible step
@@ -686,6 +1214,7 @@
                 jQuery.each(response, function (index, element) {
                     var name = element.name;
                     var $option = jQuery('<option value="' + element.id + '">' + name + '</option>');
+                    $option.data('raw-name', element.name);
 
                     if ('price' in element && ea_settings['price.hide'] !== '1') {
                         if (ea_settings['hide.decimal_in_price'] == '1' && !isNaN(element.price)) {
@@ -721,6 +1250,7 @@
 
                 var $date = plugin.$element.find('.date');
                 if ($date.hasClass('hasDatepicker')) {
+                    plugin.applyConnectionDateBounds();
                     $date.datepicker('refresh');
                 }
             }, 'json')
@@ -794,6 +1324,7 @@
             if (current.hasClass('calendar')) {
 
                 var calendar = this.$element.find('.date');
+                this.applyConnectionDateBounds();
 
                 this.$element.find('.ui-datepicker-current-day').click();
 
@@ -810,6 +1341,12 @@
 
             calendar = jQuery(calendar.dpDiv).parents('.date');
 
+            if (plugin._dateReq && plugin._dateReq.readyState !== 4) {
+                plugin._dateReq.abort();
+            }
+            plugin._dateReqToken = (plugin._dateReqToken || 0) + 1;
+            var reqToken = plugin._dateReqToken;
+
             calendar.parent().next().addClass('disabled');
 
             var options = this.getPrevousOptions(calendar);
@@ -821,7 +1358,10 @@
 
             this.placeLoader(calendar);
 
-            jQuery.get(ea_ajaxurl, options, function (response_m) {
+            plugin._dateReq = jQuery.get(ea_ajaxurl, options, function (response_m) {
+                if (reqToken !== plugin._dateReqToken) {
+                    return;
+                }
                 var response = response_m.calendar_slots;
 
                 var next_element = jQuery(calendar).parent().next('.step').children('.time');
@@ -838,7 +1378,9 @@
                     if (window.ea_partial_vacations && window.ea_partial_vacations.length > 0) {
                         var selectedWorker = plugin.$element.find('[name="worker"] option:selected, .ea-filters-grid select[data-c="worker"] option:selected').filter(':selected').val() || plugin.$element.find('[name="worker"]').val();
                         var $selectedService = plugin.$element.find('[name="service"] option:selected, .ea-filters-grid select[data-c="service"] option:selected').filter(':selected');
-                        var serviceDuration = parseInt($selectedService.data('duration')) || parseInt(plugin.$element.find('[name="service"]').find('option:selected').data('duration')) || 0;
+                        var serviceDuration = plugin.isMultiServiceEnabled()
+                            ? plugin.getSelectedServicesMeta().duration
+                            : (parseInt($selectedService.data('duration')) || parseInt(plugin.$element.find('[name="service"]').find('option:selected').data('duration')) || 0);
 
                         window.ea_partial_vacations.forEach(function(vac) {
                             if (vac.day === dateString && vac.workerId == selectedWorker) {
@@ -902,6 +1444,9 @@
 
             }, 'json')
                 .always(function () {
+                    if (reqToken !== plugin._dateReqToken) {
+                        return;
+                    }
                     plugin.removeLoader();
                 });
         },
@@ -917,7 +1462,7 @@
             // make pre reservation
             var options = {
                 location: this.$element.find('[name="location"]').val(),
-                service: this.$element.find('[name="service"]').val(),
+                service: this.getSelectedServiceCsv(),
                 worker: this.$element.find('[name="worker"]').val(),
                 date: this.$element.find('.date').datepicker().val(),
                 end_date: this.$element.find('.date').datepicker().val(),
@@ -930,12 +1475,19 @@
             // for booking overview
             var booking_data = {};
             booking_data.location = this.$element.find('[name="location"] > option:selected').text();
-            booking_data.service = this.$element.find('[name="service"] > option:selected').text();
             booking_data.worker = this.$element.find('[name="worker"] > option:selected').text();
             booking_data.date = this.$element.find('.date').datepicker().val();
             booking_data.time = this.$element.find('.selected-time').data('val');
-            booking_data.price = this.$element.find('[name="service"] > option:selected').data('price');
-            booking_data.service_description = this.$element.find('[name="service"] > option:selected').data('description') || '';
+            if (plugin.isMultiServiceEnabled()) {
+                var meta = plugin.getSelectedServicesMeta();
+                booking_data.service = meta.namesText;
+                booking_data.price = meta.price;
+                booking_data.service_description = meta.descriptions;
+            } else {
+                booking_data.service = this.$element.find('[name="service"] > option:selected').text();
+                booking_data.price = this.$element.find('[name="service"] > option:selected').data('price');
+                booking_data.service_description = this.$element.find('[name="service"] > option:selected').data('description') || '';
+            }
 
             var format = ea_settings['date_format'] + ' ' + ea_settings['time_format'];
             booking_data.date_time = moment(booking_data.date + 'T' + booking_data.time, ea_settings['default_datetime_format']).format(format);
@@ -1008,6 +1560,11 @@
 
             var form = this.$element.find('form');
 
+            if (this.$element.find('.ea-file-upload-wrap.is-uploading').length > 0) {
+                alert(ea_settings['trans.file-wait-upload'] || 'Please wait for file upload to finish.');
+                return;
+            }
+
             if (!form.valid()) {
                 return;
             }
@@ -1045,7 +1602,8 @@
                     .prop('disabled', true)
                     .html('<span>' + (ea_settings['trans.booked'] || 'Booked') + '</span>');
                 jQuery('.ea-cancel, #ea-service-description, .ea-service-description, .ea-service-description-wrap').hide();
-                plugin.$element.find('.ea-cancel, #ea-service-description, .ea-service-description, .ea-service-description-wrap').empty().hide();
+                plugin.$element.find('.ea-cancel').hide();
+                plugin.$element.find('#ea-service-description, .ea-service-description, .ea-service-description-wrap').empty().hide();
                 plugin.$element.find('#paypal-button').hide();
 
                 if (ea_settings['show.display_thankyou_note'] == 1) {                    
@@ -1111,6 +1669,7 @@
 
                 // send an event
                 plugin.triggerEvent();
+                plugin.renderCustomerFeedbackBox(response);
 
                 if (ea_settings['submit.redirect'] !== '') {
                     setTimeout(function () {
@@ -1148,6 +1707,11 @@
 
             var form = this.$element.find('form');
 
+            if (this.$element.find('.ea-file-upload-wrap.is-uploading').length > 0) {
+                alert(ea_settings['trans.file-wait-upload'] || 'Please wait for file upload to finish.');
+                return;
+            }
+
             if (!form.valid()) {
                 return;
             }
@@ -1159,7 +1723,7 @@
             // make pre reservation
             var options = {
                 location: this.$element.find('[name="location"]').val(),
-                service: this.$element.find('[name="service"]').val(),
+                service: this.getSelectedServiceCsv(),
                 worker: this.$element.find('[name="worker"]').val(),
                 date: this.$element.find('.date').datepicker().val(),
                 end_date: this.$element.find('.date').datepicker().val(),
@@ -1234,6 +1798,10 @@
                 $form[0].reset();
             }
 
+            plugin.selectedServiceIds = [];
+            plugin.$element.find('.ea-multi-service-wrap input[type="checkbox"]').prop('checked', false);
+            plugin.$element.find('.ea-multi-service-item').removeClass('is-selected');
+            plugin.$element.find('.ea-multi-service-summary').hide().empty();
             plugin.$element.find('select.filter, select.custom-field, .ea-new-ui select').each(function() {
                 var $select = jQuery(this);
                 var firstVal = $select.find('option:first').val() || '';
@@ -1250,6 +1818,7 @@
                 try {
                     $date.datepicker('setDate', null);
                     $date.find('.ui-datepicker-current-day').removeClass('ui-datepicker-current-day');
+                    plugin.applyConnectionDateBounds();
                 } catch (e) {}
             }
 

@@ -401,6 +401,12 @@
 
                 var input = fields.filter('[data-key="' + key + '"]');
 
+                if (input.length === 0) {
+                    model.unset('for_delete', {silent:true});
+                    processed.push(key);
+                    return;
+                }
+
                 if(input.is('[type="checkbox"]')) {
                     if(input.is(':checked')) {
                         model.set('ea_value', 1);
@@ -408,6 +414,9 @@
                         model.set('ea_value', 0);
                     }
 
+                    model.unset('for_delete', {silent:true});
+                } else if (input.is('select[multiple]')) {
+                    model.set('ea_value', input.val() || []);
                     model.unset('for_delete', {silent:true});
                 } else {
                     model.set('ea_value', input.val());

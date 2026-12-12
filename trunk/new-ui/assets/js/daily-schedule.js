@@ -699,7 +699,7 @@
                     action: 'ea_change_appointment_status',
                     id: slot.appointment_id,
                     status: 'confirmed',
-                    _wpnonce: cfg.restNonce
+                    _wpnonce: cfg.nonce
                 }
             }).always(function () {
                 loadSchedule();
@@ -718,7 +718,7 @@
                     action: 'ea_change_appointment_status',
                     id: slot.appointment_id,
                     status: newStatus,
-                    _wpnonce: cfg.restNonce
+                    _wpnonce: cfg.nonce
                 }
             }).always(function () {
                 loadSchedule();
@@ -775,7 +775,7 @@
                     action: 'ea_change_appointment_status',
                     id: slot.appointment_id,
                     status: 'canceled',
-                    _wpnonce: cfg.restNonce
+                    _wpnonce: cfg.nonce
                 }
             }).always(function () {
                 loadSchedule();

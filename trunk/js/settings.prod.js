@@ -773,19 +773,27 @@
             var self = this;
             var id = this.model.get('id');
             jQuery.ajax({
-                url: ajaxurl,
+                url: (typeof ea_obj !== 'undefined' && ea_obj.ajax_url) ? ea_obj.ajax_url : ajaxurl,
                 type: 'POST',
                 data: {
                     action: 'ea_change_appointment_status',
                     id: id,
                     status: newStatus,
-                    _wpnonce: (window.wpApiSettings && window.wpApiSettings.nonce) ? window.wpApiSettings.nonce : (typeof eaData !== 'undefined' ? eaData.nonce : '')
+                    _wpnonce: (typeof ea_obj !== 'undefined' && ea_obj.ea_security_nonce) ? ea_obj.ea_security_nonce : ((typeof eaData !== 'undefined' && eaData.nonce) ? eaData.nonce : '')
                 },
                 success: function(res) {
                     if (res && res.success) {
                         self.model.set('status', newStatus);
                         self.render();
+                    } else if (res && res.data && res.data.message) {
+                        alert(res.data.message);
                     }
+                },
+                error: function(xhr) {
+                    var msg = (xhr && xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message)
+                        ? xhr.responseJSON.data.message
+                        : (ea_settings['trans.error-refresh'] || 'Error, try refresh again.');
+                    alert(msg);
                 }
             });
         },
@@ -838,6 +846,13 @@
                 }
             });
 
+            var preserveService = (!this.model.isNew() && String(this.model.get('location') || '') === String(location))
+                ? String(this.model.get('service') || '')
+                : '';
+            var preserveWorker = (!this.model.isNew() && String(this.model.get('location') || '') === String(location))
+                ? String(this.model.get('worker') || '')
+                : '';
+
             this.$el.find('#ea-input-services').children().each(function(index, element) {
                 var value = jQuery(element).attr('value');
 
@@ -845,7 +860,7 @@
                     return;
                 }
 
-                if (_.indexOf(services, value) === -1 ) {
+                if (_.indexOf(services, value) === -1 && (!preserveService || String(value) !== preserveService)) {
                     jQuery(element).prop('disabled', true).hide();
                 }
             });
@@ -857,7 +872,7 @@
                     return;
                 }
 
-                if (_.indexOf(workers, value) === -1 ) {
+                if (_.indexOf(workers, value) === -1 && (!preserveWorker || String(value) !== preserveWorker)) {
                     jQuery(element).prop('disabled', true).hide();
                 }
             });
@@ -880,6 +895,12 @@
                 }
             });
 
+            var preserveWorker = (
+                !this.model.isNew() &&
+                String(this.model.get('location') || '') === String(location) &&
+                String(this.model.get('service') || '') === String(service)
+            ) ? String(this.model.get('worker') || '') : '';
+
             this.$el.find('#ea-input-workers').children().each(function(index, element) {
                 var value = jQuery(element).attr('value');
 
@@ -887,7 +908,7 @@
                     return;
                 }
 
-                if (_.indexOf(workers, value) === -1 ) {
+                if (_.indexOf(workers, value) === -1 && (!preserveWorker || String(value) !== preserveWorker)) {
                     jQuery(element).prop('disabled', true).hide();
                 }
             });
@@ -1040,7 +1061,12 @@
                     }
                 } else {
                     if (!$(elem).is(':disabled')) {
-                        appointment.set($elem.data('prop'), $elem.val());
+                        var propName = $elem.data('prop');
+                        var propVal = $elem.val();
+                        if (!appointment.isNew() && (propName === 'location' || propName === 'service' || propName === 'worker') && (propVal === null || propVal === '')) {
+                            return;
+                        }
+                        appointment.set(propName, propVal);
                     }
                 }
 

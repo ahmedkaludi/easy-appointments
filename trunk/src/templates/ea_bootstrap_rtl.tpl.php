@@ -92,6 +92,22 @@ defined( 'ABSPATH' ) || exit;
                         </select>
                     <% } else if(item.type === 'TEXTAREA') { %>
                         <textarea class="form-control custom-field" rows="3" maxlength="499" style="height: auto;" placeholder="<%- item.mixed %>" name="<%- item.slug %>" <% if (item.required == "1") { %>data-rule-required="true" data-msg-required="<%- settings['trans.field-required'] %>"<% } %>></textarea>
+                    <% } else if(item.type === 'FILE') { %>
+                        <%
+                            var eaFileExts = (item.mixed && String(item.mixed).trim() !== '') ? String(item.mixed).trim() : 'pdf,jpg,jpeg,png,doc,docx';
+                            var eaFileAccept = _.map(eaFileExts.split(','), function(ext) {
+                                ext = ext.trim().replace(/^\.+/, '');
+                                return ext ? '.' + ext : '';
+                            }).filter(Boolean).join(',');
+                            var eaFileMaxMb = parseInt(item.default_value, 10) || 5;
+                            if (eaFileMaxMb < 1) { eaFileMaxMb = 5; }
+                        %>
+                        <div class="ea-file-upload-wrap" data-field-id="<%- item.id %>" data-allowed="<%- eaFileExts %>" data-max-mb="<%- eaFileMaxMb %>">
+                            <input class="form-control custom-field dummy ea-file-input" type="file" name="<%- item.slug %>_file" accept="<%- eaFileAccept %>" <% if (item.required == "1") { %>data-rule-required="true" data-msg-required="<%- settings['trans.field-required'] %>"<% } %> />
+                            <input type="hidden" class="custom-field ea-file-value" name="<%- item.slug %>" value="" />
+                            <div class="ea-file-hint"><%- settings['trans.file-allowed-types'] %> <%- eaFileExts %> (<%- settings['trans.file-max-size'] %> <%- eaFileMaxMb %> MB)</div>
+                            <div class="ea-file-status" style="display:none;"></div>
+                        </div>
                     <% } %>
                 </div>
                 <label class="col-sm-4 control-label ea-rtl-label"><%- item.label %> <% if (item.required == "1") { %>*<% } %> :</label>

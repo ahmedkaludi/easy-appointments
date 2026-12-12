@@ -43,6 +43,7 @@ if ( ! defined( 'WPINC' ) ) {
                                 <option value="TEXTAREA"><?php esc_html_e('Textarea', 'easy-appointments'); ?></option>
                                 <option value="PHONE"><?php esc_html_e('Phone', 'easy-appointments'); ?></option>
                                 <option value="EMAIL"><?php esc_html_e('Email', 'easy-appointments'); ?></option>
+                                <option value="FILE"><?php esc_html_e('File', 'easy-appointments'); ?></option>
                             </select>
                         </div>
                         <button type="button" class="ea-nsui-btn ea-nsui-btn-primary" id="ea-nsui-add-field">
@@ -126,6 +127,16 @@ if ( ! defined( 'WPINC' ) ) {
                             <input type="text" class="ea-nsui-input ea-nsui-fe-new-option" placeholder="<?php esc_attr_e('Add an option…', 'easy-appointments'); ?>">
                             <button type="button" class="ea-nsui-btn ea-nsui-btn-ghost ea-nsui-fe-add-option"><?php esc_html_e('Add', 'easy-appointments'); ?></button>
                         </div>
+                    </div>
+                    <div class="ea-nsui-field-editor-row ea-nsui-fe-only-file" style="display:none;">
+                        <label><?php esc_html_e('Allowed file extensions', 'easy-appointments'); ?></label>
+                        <input type="text" class="ea-nsui-input ea-nsui-fe-file-types" placeholder="pdf,jpg,jpeg,png,doc,docx">
+                        <small><?php esc_html_e('Comma-separated extensions. Leave blank for default (pdf, jpg, jpeg, png, doc, docx).', 'easy-appointments'); ?></small>
+                    </div>
+                    <div class="ea-nsui-field-editor-row ea-nsui-fe-only-file" style="display:none;">
+                        <label><?php esc_html_e('Max file size (MB)', 'easy-appointments'); ?></label>
+                        <input type="number" min="1" max="50" step="1" class="ea-nsui-input ea-nsui-fe-file-max-size" placeholder="5">
+                        <small><?php esc_html_e('Maximum upload size in MB (default: 5 MB).', 'easy-appointments'); ?></small>
                     </div>
                     <div class="ea-nsui-field-editor-row ea-nsui-field-editor-row-inline">
                         <label class="ea-nsui-switch">

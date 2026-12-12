@@ -84,6 +84,8 @@ class EA_Settings_New_UI
         'multiple.work',
         'compatibility.mode',
         'is_multiple_booking_allowed',
+        'services.allow_multiple',
+        'feedback.enabled',
         'services.order_by_sequence',
         'daily_schedule.enabled',
         'max.appointments',
@@ -143,6 +145,7 @@ class EA_Settings_New_UI
         'fullcalendar.public',
         'fullcalendar.my_booking',
         'fullcalendar.my_booking_full_calendar',
+        'fullcalendar.visible_roles',
         'fullcalendar.manage_appointment.show',
         'fullcalendar.event.show',
         'fullcalendar.event.title_fields',
@@ -730,6 +733,13 @@ class EA_Settings_New_UI
                 } else {
                     $value = '[]';
                 }
+            } else if ($key === 'fullcalendar.visible_roles' || $key === 'customer_search_roles') {
+                $decoded_roles = json_decode($value, true);
+                if (is_array($decoded_roles)) {
+                    $value = wp_json_encode(array_values(array_map('sanitize_key', $decoded_roles)));
+                } else {
+                    $value = '[]';
+                }
             } else if (in_array($key, $html_allowed_keys, true)) {
                 $value = wp_kses_post($value);
             } else {
@@ -738,17 +748,22 @@ class EA_Settings_New_UI
 
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Querying custom settings table using local prefixed table.
             $existing_id = $wpdb->get_var(
-                $wpdb->prepare("SELECT id FROM {$table} WHERE ea_key = %s LIMIT 1", $key) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                $wpdb->prepare("SELECT id FROM {$table} WHERE ea_key = %s ORDER BY id DESC LIMIT 1", $key) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
             );
 
             if ($existing_id) {
+                // Remove any duplicate rows for the same key before updating.
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+                $wpdb->query(
+                    $wpdb->prepare("DELETE FROM {$table} WHERE ea_key = %s AND id != %d", $key, (int) $existing_id) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                );
                 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Updating custom settings table.
                 $wpdb->update(
                     $table,
-                    array('ea_value' => $value),
-                    array('ea_key' => $key),
-                    array('%s'),
-                    array('%s')
+                    array('ea_value' => $value, 'type' => 'default'),
+                    array('id' => (int) $existing_id),
+                    array('%s', '%s'),
+                    array('%d')
                 );
             } else {
                 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Inserting into custom settings table.
@@ -757,8 +772,9 @@ class EA_Settings_New_UI
                     array(
                         'ea_key'   => $key,
                         'ea_value' => $value,
+                        'type'     => 'default',
                     ),
-                    array('%s', '%s')
+                    array('%s', '%s', '%s')
                 );
             }
 

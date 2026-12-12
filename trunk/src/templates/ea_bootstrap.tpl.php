@@ -150,6 +150,23 @@ defined( 'ABSPATH' ) || exit;
                             <!-- TEXTAREA TYPE -->
                             <% } else if(item.type === 'TEXTAREA') { %>
                             <textarea id="<%- item.slug %>" class="form-control custom-field" rows="3" maxlength="499" style="height: auto;" placeholder="<%- item.mixed %>" name="<%- item.slug %>" <% if (item.required == "1") { %>data-rule-required="true" data-msg-required="<%- settings['trans.field-required'] %>"<% } %>></textarea>
+                            <!-- FILE TYPE -->
+                            <% } else if(item.type === 'FILE') { %>
+                            <%
+                                var eaFileExts = (item.mixed && String(item.mixed).trim() !== '') ? String(item.mixed).trim() : 'pdf,jpg,jpeg,png,doc,docx';
+                                var eaFileAccept = _.map(eaFileExts.split(','), function(ext) {
+                                    ext = ext.trim().replace(/^\.+/, '');
+                                    return ext ? '.' + ext : '';
+                                }).filter(Boolean).join(',');
+                                var eaFileMaxMb = parseInt(item.default_value, 10) || 5;
+                                if (eaFileMaxMb < 1) { eaFileMaxMb = 5; }
+                            %>
+                            <div class="ea-file-upload-wrap" data-field-id="<%- item.id %>" data-allowed="<%- eaFileExts %>" data-max-mb="<%- eaFileMaxMb %>">
+                                <input id="<%- item.slug %>-file" class="form-control custom-field dummy ea-file-input" type="file" name="<%- item.slug %>_file" accept="<%- eaFileAccept %>" <% if (item.required == "1") { %>data-rule-required="true" data-msg-required="<%- settings['trans.field-required'] %>"<% } %> />
+                                <input id="<%- item.slug %>" type="hidden" class="custom-field ea-file-value" name="<%- item.slug %>" value="" />
+                                <div class="ea-file-hint"><%- settings['trans.file-allowed-types'] %> <%- eaFileExts %> (<%- settings['trans.file-max-size'] %> <%- eaFileMaxMb %> MB)</div>
+                                <div class="ea-file-status" style="display:none;"></div>
+                            </div>
                             <% } %>
                         </div>
                     </div>
@@ -158,22 +175,22 @@ defined( 'ABSPATH' ) || exit;
                     <div class="form-group" style="display:none;">
                         <div class="block"></div>
                         <label class="ea-label col-sm-4 control-label">
-                            <?php echo esc_html('Repeat Appointement','easy-appointments'); ?>
+                            <?php esc_html_e('Repeat Appointment', 'easy-appointments'); ?>
                         </label>
                         <div class="col-sm-8">
                             <select id="repeat_booking" data-c="repeat_booking" class="filter form-control">
-                                <option value="0"><?php echo esc_html('Does Not Repeat','easy-appointments'); ?></option>
-                                <option value="1"><?php echo esc_html('Repeat Weekly','easy-appointments'); ?></option>
-                                <option value="2"><?php echo esc_html('Custom','easy-appointments'); ?></option>
+                                <option value="0"><?php esc_html_e('Does Not Repeat', 'easy-appointments'); ?></option>
+                                <option value="1"><?php esc_html_e('Repeat Weekly', 'easy-appointments'); ?></option>
+                                <option value="2"><?php esc_html_e('Custom', 'easy-appointments'); ?></option>
                             </select>
                         </div>
                         <input type="hidden" name="repeat_booking" value="0" />
                         <input type="hidden" name="repeat_start_date" value="0" />
                         <input type="hidden" name="repeat_end_date" value="0" />
                         <div id="recurrence-summary" class="mt-3 text-muted" style="display: none; padding:20px;">
-                            <strong><?php echo esc_html('Repeat every','easy-appointments'); ?>:</strong> <span id="summary-repeat-week"></span><br>
-                            <strong><?php echo esc_html('Starts','easy-appointments'); ?>:</strong> <span id="summary-start-date"></span><br>
-                            <strong><?php echo esc_html('Ends','easy-appointments'); ?>:</strong> <span id="summary-end-date"></span>
+                            <strong><?php esc_html_e('Repeat every', 'easy-appointments'); ?>:</strong> <span id="summary-repeat-week"></span><br>
+                            <strong><?php esc_html_e('Starts', 'easy-appointments'); ?>:</strong> <span id="summary-start-date"></span><br>
+                            <strong><?php esc_html_e('Ends', 'easy-appointments'); ?>:</strong> <span id="summary-end-date"></span>
                         </div>
                     </div>
                     
@@ -247,29 +264,29 @@ defined( 'ABSPATH' ) || exit;
 <div id="ea-loader"></div>
 
 <div id="custom-recurrence-modal" style="display:none; position:fixed; top:20%; left:50%; transform:translateX(-50%); background:#fff; padding:20px; border:1px solid #ccc; border-radius:8px; z-index:10000; width:420px;">
-  <h4>Custom recurrence</h4>
+  <h4><?php esc_html_e('Custom recurrence', 'easy-appointments'); ?></h4>
     <div class="row">
-        <label class="col-sm-4"><?php echo esc_html('Repeat every','easy-appointments'); ?></label>
-        <input type="number" min="1" id="modal-repeat-week" value="2" class="col-sm-4"> <?php echo esc_html('weeks','easy-appointments'); ?>
+        <label class="col-sm-4"><?php esc_html_e('Repeat every', 'easy-appointments'); ?></label>
+        <input type="number" min="1" id="modal-repeat-week" value="2" class="col-sm-4"> <?php esc_html_e('weeks', 'easy-appointments'); ?>
     </div>
 
     <div class="mt-3 row" style="margin-top: 10px;">
-        <label class="col-sm-4"><?php echo esc_html('Starts','easy-appointments'); ?></label>
+        <label class="col-sm-4"><?php esc_html_e('Starts', 'easy-appointments'); ?></label>
         <input class="col-sm-4" type="date" id="modal-start-date" />
     </div>
 
     <div class="mt-3">
-        <label><?php echo esc_html('Ends','easy-appointments'); ?></label><br>
+        <label><?php esc_html_e('Ends', 'easy-appointments'); ?></label><br>
         <input type="radio" name="modal-end-type" value="never" id="modal-end-never" checked> 
-        <label for="modal-end-never"><?php echo esc_html('Never','easy-appointments'); ?></label><br>
+        <label for="modal-end-never"><?php esc_html_e('Never', 'easy-appointments'); ?></label><br>
         <input type="radio" name="modal-end-type" value="date" id="modal-end-on"> 
-        <label for="modal-end-on"><?php echo esc_html('On','easy-appointments'); ?></label>
+        <label for="modal-end-on"><?php esc_html_e('On', 'easy-appointments'); ?></label>
         <input type="date" id="modal-end-date" disabled>
     </div>
 
   <div class="mt-3" style="margin-top: 10px;">
-    <button type="button" id="modal-save-btn" class="btn btn-primary"><?php echo esc_html('Done','easy-appointments'); ?></button>
-    <button type="button" id="modal-cancel-btn" class="btn btn-default"><?php echo esc_html('Cancel','easy-appointments'); ?></button>
+    <button type="button" id="modal-save-btn" class="btn btn-primary"><?php esc_html_e('Done', 'easy-appointments'); ?></button>
+    <button type="button" id="modal-cancel-btn" class="btn btn-default"><?php esc_html_e('Cancel', 'easy-appointments'); ?></button>
   </div>
 </div>
 
