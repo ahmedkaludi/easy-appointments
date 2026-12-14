@@ -6,6 +6,7 @@
  *   - GET              ea_services                       (list)
  *   - GET/POST/PUT/DELETE ea_service                      (single service CRUD)
  *   - POST             ea_delete_multiple_services        (bulk delete)
+ *   - POST             ea_update_order                   (drag-and-drop sequence)
  */
 (function ($) {
     'use strict';
@@ -22,12 +23,14 @@
 
         var services = [];
         var searchTerm = '';
-        var sortBy = 'id';
-        var sortDir = 'DESC';
+        var sortBy = 'sequence';
+        var sortDir = 'ASC';
         var editingId = null;
         var processingId = null;
         var currentPage = 1;
+        var perPage = 10;
         var totalPages = 0;
+        var isSavingOrder = false;
 
         var $tableBody = $('#ea-mnui-rows');
         var $emptyState = $('#ea-mnui-empty');
@@ -194,13 +197,155 @@
             $pag.append($nextBtn);
         }
 
+        function canDragReorder() {
+            return !!$.fn.sortable && services.length >= 2 && !isSavingOrder && !searchTerm.trim();
+        }
+
+        function syncSortHeaderIndicators() {
+            $('.ea-mnui-set-sort').each(function () {
+                var $link = $(this);
+                var key = $link.data('key');
+                var isActive = sortBy === key;
+
+                $link.toggleClass('ea-mnui-sort-active', isActive);
+                $link.toggleClass('is-asc', isActive && sortDir === 'ASC');
+                $link.toggleClass('is-desc', isActive && sortDir === 'DESC');
+            });
+        }
+
+        function syncSortableState() {
+            var draggable = canDragReorder();
+
+            $tableBody.find('tr.ea-mnui-row')
+                .toggleClass('ea-mnui-row-sortable', draggable)
+                .attr('title', draggable ? (i18n.dragToReorder || 'Drag to reorder') : '');
+
+            if ($.fn.sortable) {
+                if (!$tableBody.hasClass('ui-sortable')) {
+                    initSortable();
+                }
+                if ($tableBody.hasClass('ui-sortable')) {
+                    $tableBody.sortable(draggable ? 'enable' : 'disable');
+                    $tableBody.sortable('refresh');
+                }
+            }
+        }
+
+        function persistServiceOrder(previousSnapshot) {
+            var sequenceData = [];
+            var reorderedServices = [];
+            var offset = (Math.max(1, currentPage) - 1) * perPage;
+
+            $tableBody.children('tr.ea-mnui-row').each(function (index) {
+                var $tr = $(this);
+                var rowData = $tr.data('row');
+                var id = parseInt($tr.attr('data-id'), 10);
+                var newSeq = offset + index + 1;
+
+                if (!id) {
+                    return;
+                }
+
+                sequenceData.push({
+                    id: id,
+                    sequence: newSeq
+                });
+
+                if (rowData) {
+                    var updatedRow = $.extend({}, rowData, { sequence: newSeq });
+                    $tr.data('row', updatedRow);
+                    reorderedServices.push(updatedRow);
+                }
+            });
+
+            if (!sequenceData.length) {
+                return;
+            }
+
+            services = reorderedServices;
+            sortBy = 'sequence';
+            sortDir = 'ASC';
+            syncSortHeaderIndicators();
+
+            isSavingOrder = true;
+            syncSortableState();
+            showNotice(i18n.reordering || 'Saving order…', true);
+
+            var url = cfg.ajaxUrl + '?action=ea_update_order&_wpnonce=' + encodeURIComponent(cfg.restNonce);
+
+            $.ajax({
+                url: url,
+                method: 'POST',
+                contentType: 'application/json',
+                dataType: 'json',
+                data: JSON.stringify({ sequence_data: sequenceData })
+            }).done(function (res) {
+                if (res && res.status) {
+                    showNotice(i18n.reorderSuccess || 'Services reordered.');
+                } else {
+                    services = previousSnapshot;
+                    render();
+                    showNotice(i18n.reorderFailed || i18n.genericError);
+                }
+            }).fail(function () {
+                services = previousSnapshot;
+                render();
+                showNotice(i18n.reorderFailed || i18n.genericError);
+            }).always(function () {
+                isSavingOrder = false;
+                syncSortableState();
+            });
+        }
+
+        function initSortable() {
+            if (!$.fn.sortable || $tableBody.hasClass('ui-sortable')) {
+                return;
+            }
+
+            var preDragSnapshot = [];
+
+            $tableBody.sortable({
+                items: '> tr.ea-mnui-row',
+                axis: 'y',
+                cursor: 'move',
+                distance: 4,
+                tolerance: 'pointer',
+                placeholder: 'ea-mnui-sortable-placeholder',
+                cancel: 'input, button, a, select, textarea, .ea-mnui-col-check, .ea-mnui-col-actions',
+                helper: function (e, $tr) {
+                    var $originals = $tr.children();
+                    var $helper = $tr.clone();
+                    $helper.addClass('ea-mnui-sortable-helper');
+                    $helper.width($tr.outerWidth());
+                    $helper.children().each(function (index) {
+                        $(this).outerWidth($originals.eq(index).outerWidth());
+                    });
+                    return $helper;
+                },
+                start: function (e, ui) {
+                    preDragSnapshot = services.map(function (item) {
+                        return $.extend({}, item);
+                    });
+                    var rowHeight = ui.helper.outerHeight();
+                    var colCount = ui.item.children('td').length || 1;
+                    ui.placeholder.height(rowHeight);
+                    ui.placeholder.html('<td colspan="' + colCount + '" style="height:' + rowHeight + 'px;"></td>');
+                },
+                update: function () {
+                    persistServiceOrder(preDragSnapshot);
+                }
+            });
+        }
+
         function render() {
             $tableBody.empty();
+            syncSortHeaderIndicators();
 
             if (!services.length) {
                 $emptyState.show();
                 $('#ea-mnui-pagination').empty();
                 checkBulkButton();
+                syncSortableState();
                 return;
             }
 
@@ -212,6 +357,7 @@
 
             renderPagination();
             checkBulkButton();
+            syncSortableState();
         }
 
         function buildRow(row) {
@@ -224,7 +370,21 @@
                         '<input type="checkbox" class="ea-mnui-row-check" data-id="' + escapeHtml(row.id) + '">' +
                     '</td>' +
                     '<td>' + escapeHtml(row.id) + '</td>' +
-                    '<td class="ea-mnui-col-name"><strong>' + escapeHtml(row.name) + '</strong></td>' +
+                    '<td class="ea-mnui-col-name">' +
+                        '<div class="ea-mnui-name-with-grip">' +
+                            '<span class="ea-mnui-drag-grip" aria-hidden="true">' +
+                                '<svg viewBox="0 0 24 24" width="14" height="14" fill="none">' +
+                                    '<circle cx="9" cy="6" r="1.5" fill="currentColor"/>' +
+                                    '<circle cx="9" cy="12" r="1.5" fill="currentColor"/>' +
+                                    '<circle cx="9" cy="18" r="1.5" fill="currentColor"/>' +
+                                    '<circle cx="15" cy="6" r="1.5" fill="currentColor"/>' +
+                                    '<circle cx="15" cy="12" r="1.5" fill="currentColor"/>' +
+                                    '<circle cx="15" cy="18" r="1.5" fill="currentColor"/>' +
+                                '</svg>' +
+                            '</span>' +
+                            '<strong>' + escapeHtml(row.name) + '</strong>' +
+                        '</div>' +
+                    '</td>' +
                     '<td>' + escapeHtml(row.duration) + ' ' + escapeHtml(i18n.minutes) + '</td>' +
                     '<td>' + escapeHtml(row.slot_step) + ' ' + escapeHtml(i18n.minutes) + '</td>' +
                     '<td>' + escapeHtml(row.block_before || 0) + ' ' + escapeHtml(i18n.minutes) + '</td>' +
@@ -338,9 +498,6 @@
                 sortBy = key;
                 sortDir = 'ASC';
             }
-
-            $('.ea-mnui-set-sort').removeClass('ea-mnui-sort-active');
-            $(this).addClass('ea-mnui-sort-active');
 
             loadServices(1);
         });
@@ -517,7 +674,10 @@
             openDrawer(row);
         });
 
-        $app.on('dblclick', '.ea-mnui-row', function () {
+        $app.on('dblclick', '.ea-mnui-row', function (e) {
+            if ($(e.target).closest('.ea-mnui-col-check, .ea-mnui-col-actions, input, button').length) {
+                return;
+            }
             openDrawer($(this).data('row'));
         });
 

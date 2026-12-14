@@ -3457,42 +3457,99 @@ class EAAjax
         $this->parse_single_model('ea_services');
     }
     /**
-     * Service model
+     * Persist service sequence order.
      */
     public function ajax_update_order()
     {
         $this->validate_admin_nonce();
-        $this->validate_access_rights( 'services', 'manage_options' );
+        $this->validate_access_rights('services', 'manage_options');
+
         $raw_data = file_get_contents('php://input');
-        $data = json_decode($raw_data, true);
-        if (isset($data['sequence_data']) && !empty($data['sequence_data'])) {
-            $this->update_multiple_service_sequences($data['sequence_data']);
-            die(json_encode(['status' => true]));
+        $data     = json_decode($raw_data, true);
+
+        if (!is_array($data) || empty($data['sequence_data']) || !is_array($data['sequence_data'])) {
+            wp_send_json(array('status' => false), 400);
         }
-        die(json_encode(['status' => false]));
 
+        $saved = $this->update_multiple_service_sequences($data['sequence_data']);
+        if (!$saved) {
+            wp_send_json(array('status' => false), 400);
+        }
 
+        wp_send_json(array('status' => true));
     }
 
-    public function update_multiple_service_sequences($data) {
+    /**
+     * Update sequence column for multiple services.
+     *
+     * @param array $data List of ['id' => int, 'sequence' => int] entries.
+     * @return bool True if at least one valid row was processed without DB error.
+     */
+    public function update_multiple_service_sequences($data)
+    {
+        if (!is_array($data) || empty($data)) {
+            return false;
+        }
+
         global $wpdb;
-        $table_name = $wpdb->prefix . 'ea_services';
+        $table_name      = $wpdb->prefix . 'ea_services';
+        $processed_count = 0;
+
         foreach ($data as $row) {
-            if (!isset($row['id']) || !isset($row['sequence'])) {
+            if (!is_array($row) || !isset($row['id']) || !isset($row['sequence'])) {
                 continue;
             }
-    
-            $id = $row['id'];
-            $sequence = $row['sequence'];
-            $update_data = array(
-                'sequence' => $sequence
-            );
-            $where = array(
-                'id' => $id
-            );
+
+            if (!is_numeric($row['id']) || !is_numeric($row['sequence'])) {
+                continue;
+            }
+
+            $id       = absint($row['id']);
+            $sequence = intval($row['sequence']);
+
+            if ($id <= 0 || $sequence < 0) {
+                continue;
+            }
+
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-            $updated = $wpdb->update($table_name, $update_data, $where);
+            $updated = $wpdb->update(
+                $table_name,
+                array('sequence' => $sequence),
+                array('id' => $id),
+                array('%d'),
+                array('%d')
+            );
+
+            if ($updated === false) {
+                return false;
+            }
+
+            $processed_count++;
         }
+
+        if ($processed_count > 0) {
+            // Ensure any unsequenced services (sequence <= 0) do not sort ahead of
+            // explicitly ordered rows when ordered by sequence ASC.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Querying custom services table.
+            $unsequenced_ids = $wpdb->get_col("SELECT id FROM {$table_name} WHERE sequence <= 0 ORDER BY id ASC");
+            if (!empty($unsequenced_ids)) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Querying custom services table.
+                $next_sequence = (int) $wpdb->get_var("SELECT COALESCE(MAX(sequence), 0) FROM {$table_name}") + 1;
+                foreach ($unsequenced_ids as $unsequenced_id) {
+                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+                    $wpdb->update(
+                        $table_name,
+                        array('sequence' => $next_sequence),
+                        array('id' => absint($unsequenced_id)),
+                        array('%d'),
+                        array('%d')
+                    );
+                    $next_sequence++;
+                }
+            }
+        }
+
+        return $processed_count > 0;
     }
     
 
@@ -3554,12 +3611,13 @@ class EAAjax
                 $sortDir = strtoupper($_POST['sortDir']) === 'ASC' ? 'ASC' : 'DESC';
             }
 
-            $allowed_columns = array('id', 'name', 'duration', 'slot_step', 'block_before', 'block_after', 'daily_limit', 'price', 'advance_booking_days', 'description');
-            if (!in_array($sortBy, $allowed_columns)) {
+            $allowed_columns = array('id', 'name', 'duration', 'slot_step', 'block_before', 'block_after', 'daily_limit', 'price', 'advance_booking_days', 'description', 'sequence');
+            if (!in_array($sortBy, $allowed_columns, true)) {
                 $sortBy = 'id';
             }
 
-            $query_sql = "SELECT * FROM $table " . ($search_sql ? $search_sql : '') . " ORDER BY $sortBy $sortDir LIMIT %d OFFSET %d";
+            $order_by_clause = ($sortBy === 'sequence') ? "sequence $sortDir, id ASC" : "$sortBy $sortDir";
+            $query_sql = "SELECT * FROM $table " . ($search_sql ? $search_sql : '') . " ORDER BY $order_by_clause LIMIT %d OFFSET %d";
             $query_params = array_merge($params, array($per_page, $offset));
 
             // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fetching paginated results from custom table.
@@ -3573,7 +3631,14 @@ class EAAjax
             );
         } else {
             $response = array();
-            $orderPart = $this->models->get_order_by_part('ea_services');
+            $sortByParam = isset($_REQUEST['sortBy']) ? sanitize_text_field(wp_unslash($_REQUEST['sortBy'])) : '';
+            if ($sortByParam === 'sequence') {
+                $rawSortDir = isset($_REQUEST['sortDir']) ? sanitize_text_field(wp_unslash($_REQUEST['sortDir'])) : 'ASC';
+                $sortDirParam = strtoupper($rawSortDir) === 'DESC' ? 'DESC' : 'ASC';
+                $orderPart = array('sequence' => $sortDirParam, 'id' => 'ASC');
+            } else {
+                $orderPart = $this->models->get_order_by_part('ea_services');
+            }
             if ($this->type === 'GET') {
                 $response = $this->models->get_all_rows('ea_services', array(), $orderPart);
             }
@@ -4717,6 +4782,13 @@ class EAAjax
                             }
                         }
                     }
+                }
+                if ($table === 'ea_services' && $this->type === 'NEW' && !isset($data['sequence'])) {
+                    global $wpdb;
+                    $services_table = $wpdb->prefix . 'ea_services';
+                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Reading max sequence from custom services table.
+                    $max_sequence     = (int) $wpdb->get_var("SELECT COALESCE(MAX(sequence), 0) FROM {$services_table}");
+                    $data['sequence'] = $max_sequence + 1;
                 }
                 $response = $this->models->replace($table, $data, true);
                 if ($table === 'ea_staff' && !empty($response->id)) {
