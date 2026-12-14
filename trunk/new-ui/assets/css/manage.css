@@ -1651,11 +1651,25 @@ body.wp-admin #ui-datepicker-div td.ui-state-disabled span,
     user-select: none;
 }
 
+.ea-mnui-pagination-right {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-left: auto;
+}
+
 .ea-mnui-per-page {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     font-size: 13px;
+    color: var(--ea-text-muted);
+}
+
+.ea-mnui-total-count {
+    font-size: 13px;
+    font-weight: 500;
     color: var(--ea-text-muted);
 }
 

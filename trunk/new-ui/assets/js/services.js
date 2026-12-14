@@ -21,6 +21,9 @@
         var cfg = eaNewServicesUI;
         var i18n = cfg.i18n;
 
+        var ALLOWED_PER_PAGE = [10, 25, 50, 100];
+        var storedPerPage = parseInt(window.localStorage.getItem('ea-mnui-services-per-page') || 10, 10);
+
         var services = [];
         var searchTerm = '';
         var sortBy = 'sequence';
@@ -28,14 +31,18 @@
         var editingId = null;
         var processingId = null;
         var currentPage = 1;
-        var perPage = 10;
+        var perPage = $.inArray(storedPerPage, ALLOWED_PER_PAGE) !== -1 ? storedPerPage : 10;
         var totalPages = 0;
+        var totalRecords = 0;
         var isSavingOrder = false;
 
         var $tableBody = $('#ea-mnui-rows');
         var $emptyState = $('#ea-mnui-empty');
         var $statusMsg = $('#ea-mnui-status-msg');
         var $bulkDeleteBtn = $('.ea-mnui-delete-selected');
+        var $paginationContainer = $('.ea-mnui-pagination-container');
+        var $totalCount = $('#ea-mnui-total-count');
+        var $perPageSelect = $('#ea-mnui-per-page-select');
 
         var $drawer = $('#ea-mnui-drawer');
         var $drawerForm = $('#ea-mnui-drawer-form');
@@ -141,6 +148,7 @@
                     action: 'ea_services',
                     _wpnonce: cfg.restNonce,
                     paged: currentPage,
+                    per_page: perPage,
                     search: searchTerm,
                     sortBy: sortBy,
                     sortDir: sortDir
@@ -150,10 +158,19 @@
                     services = $.isArray(response.data) ? response.data : [];
                     totalPages = response.total_pages || 0;
                     currentPage = response.paged || 1;
+                    totalRecords = response.total_records !== undefined
+                        ? (parseInt(response.total_records, 10) || 0)
+                        : services.length;
+
+                    if (!services.length && totalRecords > 0 && currentPage > 1) {
+                        loadServices(Math.max(1, totalPages));
+                        return;
+                    }
                 } else {
                     services = $.isArray(response) ? response : [];
                     totalPages = 0;
                     currentPage = 1;
+                    totalRecords = services.length;
                 }
                 render();
                 showNotice('');
@@ -337,6 +354,29 @@
             });
         }
 
+        function renderTotalCount() {
+            if (!totalRecords || !services.length) {
+                $totalCount.text('');
+                $paginationContainer.hide();
+                return;
+            }
+
+            var text;
+            if (totalRecords === 1) {
+                text = (i18n.showingSingle || 'Showing %d service').replace('%d', 1);
+            } else {
+                var start = ((currentPage - 1) * perPage) + 1;
+                var end = Math.min(totalRecords, start + services.length - 1);
+                text = (i18n.showingRange || 'Showing %1$d–%2$d of %3$d services')
+                    .replace('%1$d', start)
+                    .replace('%2$d', end)
+                    .replace('%3$d', totalRecords);
+            }
+
+            $totalCount.text(text);
+            $paginationContainer.css('display', 'flex');
+        }
+
         function render() {
             $tableBody.empty();
             syncSortHeaderIndicators();
@@ -344,6 +384,7 @@
             if (!services.length) {
                 $emptyState.show();
                 $('#ea-mnui-pagination').empty();
+                renderTotalCount();
                 checkBulkButton();
                 syncSortableState();
                 return;
@@ -356,6 +397,7 @@
             });
 
             renderPagination();
+            renderTotalCount();
             checkBulkButton();
             syncSortableState();
         }
@@ -461,6 +503,9 @@
                         dataType: 'json'
                     }).done(function () {
                         showNotice(i18n.deletedSuccess);
+                        if (ids.length >= services.length && currentPage > 1) {
+                            currentPage -= 1;
+                        }
                         loadServices();
                     }).fail(function () {
                         showNotice(i18n.genericError);
@@ -508,6 +553,13 @@
             if (page && page !== currentPage) {
                 loadServices(page);
             }
+        });
+
+        $app.on('change', '#ea-mnui-per-page-select', function () {
+            var val = parseInt($(this).val(), 10);
+            perPage = $.inArray(val, ALLOWED_PER_PAGE) !== -1 ? val : 10;
+            window.localStorage.setItem('ea-mnui-services-per-page', perPage);
+            loadServices(1);
         });
 
         $app.on('click', '.ea-mnui-refresh', function (e) {
@@ -704,16 +756,16 @@
                         '&_wpnonce=' + encodeURIComponent(cfg.restNonce) + '&_method=DELETE';
 
                     $.post(url).done(function () {
-                        services = services.filter(function (item) {
-                            return String(item.id) !== String(row.id);
-                        });
                         showNotice(i18n.deletedSuccess);
-                        hideScreenLoader();
+                        if (services.length <= 1 && currentPage > 1) {
+                            currentPage -= 1;
+                        }
+                        processingId = null;
+                        loadServices();
                     }).fail(function () {
+                        processingId = null;
                         showNotice(i18n.genericError);
                         hideScreenLoader();
-                    }).always(function () {
-                        processingId = null;
                         render();
                     });
                 }
@@ -800,6 +852,7 @@
         /**
          * ---------- Init ----------
          */
+        $perPageSelect.val(String(perPage));
         initColorPicker();
         loadServices();
     });

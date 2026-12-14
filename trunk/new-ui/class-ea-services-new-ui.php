@@ -188,6 +188,10 @@ class EA_Services_New_UI
                 'genericError'          => esc_html__('Something went wrong. Please try again.', 'easy-appointments'),
                 'selectColor'           => esc_html__('Select Color', 'easy-appointments'),
                 'minutes'               => esc_html__('minutes', 'easy-appointments'),
+                /* translators: 1: first item number, 2: last item number, 3: total services count */
+                'showingRange'          => esc_html__('Showing %1$d–%2$d of %3$d services', 'easy-appointments'),
+                /* translators: %d: total services count */
+                'showingSingle'         => esc_html__('Showing %d service', 'easy-appointments'),
                 'reorderSuccess'        => esc_html__('Services reordered.', 'easy-appointments'),
                 'reorderFailed'         => esc_html__('Failed to save service order. Please try again.', 'easy-appointments'),
                 'reordering'            => esc_html__('Saving order…', 'easy-appointments'),

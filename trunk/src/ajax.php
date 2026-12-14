@@ -3576,7 +3576,17 @@ class EAAjax
             if (isset($_POST['paged'])) {
                 $paged = max(1, absint($_POST['paged']));
             }
+            $allowed_per_page = array(10, 25, 50, 100);
             $per_page = 10;
+            if (isset($_GET['per_page'])) {
+                $per_page = absint($_GET['per_page']);
+            }
+            if (isset($_POST['per_page'])) {
+                $per_page = absint($_POST['per_page']);
+            }
+            if (!in_array($per_page, $allowed_per_page, true)) {
+                $per_page = 10;
+            }
             $offset = ($paged - 1) * $per_page;
 
             $search = isset($_GET['search']) ? sanitize_text_field(wp_unslash($_GET['search'])) : '';
