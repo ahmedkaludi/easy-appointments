@@ -3633,6 +3633,32 @@ class EAAjax
             // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fetching paginated results from custom table.
             $data = $wpdb->get_results($wpdb->prepare($query_sql, ...$query_params));
 
+            if (!empty($data)) {
+                $service_ids = array_values(array_filter(array_map(function ($item) {
+                    return isset($item->id) ? absint($item->id) : 0;
+                }, $data)));
+
+                $conn_counts = array();
+                if (!empty($service_ids)) {
+                    $conn_table   = $wpdb->prefix . 'ea_connections';
+                    $placeholders = implode(',', array_fill(0, count($service_ids), '%d'));
+                    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+                    $conn_query   = $wpdb->prepare("SELECT service, COUNT(*) AS cnt FROM {$conn_table} WHERE service IN ({$placeholders}) GROUP BY service", $service_ids);
+                    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Aggregating connection counts for displayed services.
+                    $conn_rows    = $wpdb->get_results($conn_query);
+                    if (is_array($conn_rows)) {
+                        foreach ($conn_rows as $conn_row) {
+                            $conn_counts[absint($conn_row->service)] = intval($conn_row->cnt);
+                        }
+                    }
+                }
+
+                foreach ($data as $item) {
+                    $sid = isset($item->id) ? absint($item->id) : 0;
+                    $item->connections_count = isset($conn_counts[$sid]) ? $conn_counts[$sid] : 0;
+                }
+            }
+
             $response = array(
                 'data' => $data,
                 'total_pages' => ceil($total_records / $per_page),

@@ -405,6 +405,9 @@
         function buildRow(row) {
             var isProcessing = processingId !== null && String(processingId) === String(row.id);
             var color = row.service_color || '#2563eb';
+            var connCount = parseInt(row.connections_count, 10) || 0;
+            var connBadgeClass = connCount > 0 ? 'ea-mnui-badge ea-mnui-badge-scheduled' : 'ea-mnui-badge ea-mnui-badge-inactive';
+            var connTitle = (i18n.linkedConnectionsTooltip || '%d linked connection(s)').replace('%d', connCount);
 
             var $row = $(
                 '<tr class="ea-mnui-row" data-id="' + escapeHtml(row.id) + '">' +
@@ -434,6 +437,7 @@
                     '<td>' + escapeHtml(row.daily_limit || 0) + '</td>' +
                     '<td>' + escapeHtml(row.price || 0) + '</td>' +
                     '<td><span class="ea-mnui-color-dot" style="background-color:' + escapeHtml(color) + ';"></span></td>' +
+                    '<td><span class="' + connBadgeClass + '" title="' + escapeHtml(connTitle) + '">' + escapeHtml(connCount) + '</span></td>' +
                     '<td class="ea-mnui-col-actions">' +
                         '<button type="button" class="ea-mnui-icon-btn ea-mnui-edit" title="' + escapeHtml(i18n.edit) + '">' +
                             '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>' +
@@ -471,6 +475,19 @@
             return ids;
         }
 
+        function selectedLinkedConnectionsCount() {
+            var total = 0;
+
+            $('.ea-mnui-row-check:checked').each(function () {
+                var row = $(this).closest('tr').data('row');
+                if (row && row.connections_count) {
+                    total += parseInt(row.connections_count, 10) || 0;
+                }
+            });
+
+            return total;
+        }
+
         $app.on('change', '#ea-mnui-select-all', function () {
             $('.ea-mnui-row-check').prop('checked', $(this).prop('checked'));
             checkBulkButton();
@@ -487,9 +504,20 @@
                 return;
             }
 
+            var linkedCount = selectedLinkedConnectionsCount();
+            var confirmMsg;
+            if (linkedCount > 0) {
+                var tpl = linkedCount === 1
+                    ? (i18n.confirmDeleteSelectedWithConnSingle || 'Delete %1$d services? This will also delete %2$d linked connection.')
+                    : (i18n.confirmDeleteSelectedWithConnPlural || 'Delete %1$d services? This will also delete %2$d linked connections.');
+                confirmMsg = tpl.replace('%1$d', ids.length).replace('%2$d', linkedCount);
+            } else {
+                confirmMsg = i18n.confirmDeleteSelected.replace('%d', ids.length);
+            }
+
             window.eaConfirm({
                 title: (i18n.deleteServices || 'Delete Services'),
-                message: i18n.confirmDeleteSelected.replace('%d', ids.length),
+                message: confirmMsg,
                 confirmLabel: i18n.delete || 'Delete',
                 cancelLabel: i18n.cancel || 'Cancel',
                 isDanger: true,
@@ -741,9 +769,20 @@
                 return;
             }
 
+            var connCount = parseInt(row.connections_count, 10) || 0;
+            var confirmMsg;
+            if (connCount > 0) {
+                var tpl = connCount === 1
+                    ? (i18n.confirmDeleteWithConnSingle || 'Are you sure you want to delete "%1$s"? This service is linked to %2$d connection, which will also be deleted.')
+                    : (i18n.confirmDeleteWithConnPlural || 'Are you sure you want to delete "%1$s"? This service is linked to %2$d connections, which will also be deleted.');
+                confirmMsg = tpl.replace('%1$s', row.name || '').replace('%2$d', connCount);
+            } else {
+                confirmMsg = i18n.confirmDelete.replace('%s', row.name || '');
+            }
+
             window.eaConfirm({
                 title: (i18n.deleteService || 'Delete Service'),
-                message: i18n.confirmDelete.replace('%s', row.name || ''),
+                message: confirmMsg,
                 confirmLabel: i18n.delete || 'Delete',
                 cancelLabel: i18n.cancel || 'Cancel',
                 isDanger: true,

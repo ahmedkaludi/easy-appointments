@@ -74,6 +74,7 @@ if (!defined('WPINC')) {
                             <th><?php esc_html_e('Daily Limit', 'easy-appointments'); ?></th>
                             <th><?php esc_html_e('Price', 'easy-appointments'); ?></th>
                             <th><?php esc_html_e('Color', 'easy-appointments'); ?></th>
+                            <th><?php esc_html_e('Connections', 'easy-appointments'); ?></th>
                             <th class="ea-mnui-col-actions"><?php esc_html_e('Actions', 'easy-appointments'); ?></th>
                         </tr>
                     </thead>
