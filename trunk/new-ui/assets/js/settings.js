@@ -1307,22 +1307,23 @@
          * needed) rather than being persisted, so a later service rename
          * can't leave a stale label behind.
          */
+        /**
+         * ---------- Visual (image) selectors (shared across Form Style & Calendar tabs) ----------
+         */
+        $app.on('click', '.ea-nsui-visual-option', function () {
+            var $option = $(this);
+            var $group = $option.closest('.ea-nsui-visual-selector');
+            var $hidden = $('#' + $group.data('hidden-target'));
+
+            $group.find('.ea-nsui-visual-option').removeClass('is-selected');
+            $option.addClass('is-selected');
+            $hidden.val($option.data('value') + '').trigger('change');
+        });
+
         var $formStylePanel = $app.find('.ea-nsui-panel[data-panel="form-style"]');
 
         if ($formStylePanel.length) {
             (function () {
-                /**
-                 * ---- Visual (image) selectors ----
-                 */
-                $formStylePanel.on('click', '.ea-nsui-visual-option', function () {
-                    var $option = $(this);
-                    var $group = $option.closest('.ea-nsui-visual-selector');
-                    var $hidden = $('#' + $group.data('hidden-target'));
-
-                    $group.find('.ea-nsui-visual-option').removeClass('is-selected');
-                    $option.addClass('is-selected');
-                    $hidden.val($option.data('value') + '').trigger('change');
-                });
 
                 /**
                  * ---- Advance redirect by service (generic for both lists) ----

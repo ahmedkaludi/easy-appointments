@@ -914,6 +914,21 @@ defined( 'ABSPATH' ) || exit;
               <div class="form-container">
                   <div class="form-item">
                       <div class="label-with-tooltip">
+                          <label for="fullcalendar-ui-style"><?php esc_html_e('FullCalendar Design', 'easy-appointments'); ?></label>
+                          <span class="tooltip tooltip-right"
+                                data-tooltip="<?php esc_attr_e('Choose the frontend FullCalendar shortcode visual design. All settings and shortcode options remain active.', 'easy-appointments'); ?>"></span>
+                      </div>
+                      <%
+                          var fcStyleSetting = _.findWhere(settings, {ea_key:'fullcalendar.ui_style'});
+                          var fcUiStyle = (fcStyleSetting && (fcStyleSetting.ea_value === 'modern_month' || fcStyleSetting.ea_value === 'modern_week')) ? 'modern_month' : 'default';
+                      %>
+                      <select id="fullcalendar-ui-style" class="field" name="fullcalendar.ui_style" data-key="fullcalendar.ui_style">
+                          <option value="default" <% if (fcUiStyle === 'default') { %>selected<% } %>><?php esc_html_e('Classic (Default)', 'easy-appointments'); ?></option>
+                          <option value="modern_month" <% if (fcUiStyle === 'modern_month') { %>selected<% } %>><?php esc_html_e('Modern Calendar (2026 UI)', 'easy-appointments'); ?></option>
+                      </select>
+                  </div>
+                  <div class="form-item">
+                      <div class="label-with-tooltip">
                           <label for=""><?php esc_html_e('Allow public access to FullCalendar shortcode', 'easy-appointments'); ?></label>
                           <span class="tooltip tooltip-right"
                                 data-tooltip="<?php esc_html_e('By default only logged in users can see data in FullCalendar. Mark this option if you want to allow public access for all.', 'easy-appointments'); ?>"></span>

@@ -45,6 +45,53 @@ if ( ! defined( 'WPINC' ) ) {
 
                     <div class="ea-nsui-card">
 
+                        <?php
+                        $ea_nsui_fc_style = $ea_get('fullcalendar.ui_style', 'default');
+                        $ea_nsui_fc_style = in_array($ea_nsui_fc_style, array('modern_month', 'modern_week'), true) ? 'modern_month' : 'default';
+                        ?>
+                        <div class="ea-nsui-row ea-nsui-row-stacked">
+                            <div class="ea-nsui-row-label">
+                                <span class="ea-nsui-row-title">
+                                    <?php esc_html_e('FullCalendar Design', 'easy-appointments'); ?>
+                                    <span class="ea-nsui-tip" data-tooltip="<?php esc_attr_e('Choose the frontend FullCalendar shortcode visual design. All settings and shortcode options remain active.', 'easy-appointments'); ?>">?</span>
+                                </span>
+                            </div>
+                            <div class="ea-nsui-row-control ea-nsui-row-control-full">
+                                <div class="ea-nsui-visual-selector ea-nsui-layout-selector" data-hidden-target="ea-nsui-fc-ui-style">
+                                    <div class="ea-nsui-visual-option ea-nsui-layout-option <?php echo $ea_nsui_fc_style === 'default' ? 'is-selected' : ''; ?>" data-value="default">
+                                        <div class="ea-nsui-layout-preview">
+                                            <div class="ea-wireframe-fc ea-wireframe-fc-classic">
+                                                <div class="ea-wfc-top"><span></span><span></span><span></span></div>
+                                                <div class="ea-wfc-grid">
+                                                    <span></span><span></span><span></span><span></span>
+                                                    <span class="pill-legacy"></span><span></span><span class="pill-legacy"></span><span></span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <span class="ea-nsui-visual-label"><?php esc_html_e('Classic (Default)', 'easy-appointments'); ?></span>
+                                        <small class="ea-nsui-layout-caption"><?php esc_html_e('Current running FullCalendar layout and popup', 'easy-appointments'); ?></small>
+                                        <span class="ea-nsui-visual-check">✓</span>
+                                    </div>
+                                    <div class="ea-nsui-visual-option ea-nsui-layout-option <?php echo $ea_nsui_fc_style === 'modern_month' ? 'is-selected' : ''; ?>" data-value="modern_month">
+                                        <div class="ea-nsui-layout-preview">
+                                            <div class="ea-wireframe-fc ea-wireframe-fc-month">
+                                                <div class="ea-wfc-top"><span></span><span class="accent"></span></div>
+                                                <div class="ea-wfc-grid">
+                                                    <span></span><span><i class="dot-g"></i></span><span><i class="dot-b"></i></span><span></span>
+                                                    <span><i class="dot-a"></i></span><span class="today"></span><span><i class="dot-g"></i></span><span></span>
+                                                </div>
+                                                <div class="ea-wfc-popover"></div>
+                                            </div>
+                                        </div>
+                                        <span class="ea-nsui-visual-label"><?php esc_html_e('Modern Calendar (2026 UI)', 'easy-appointments'); ?></span>
+                                        <small class="ea-nsui-layout-caption"><?php esc_html_e('Modern filter bar, readable cards, and detail modal', 'easy-appointments'); ?></small>
+                                        <span class="ea-nsui-visual-check">✓</span>
+                                    </div>
+                                </div>
+                                <input type="hidden" id="ea-nsui-fc-ui-style" data-key="fullcalendar.ui_style" value="<?php echo esc_attr($ea_nsui_fc_style); ?>">
+                            </div>
+                        </div>
+
                         <div class="ea-nsui-row">
                             <div class="ea-nsui-row-label">
                                 <span class="ea-nsui-row-title">

@@ -87,6 +87,113 @@ class EasyEAFullCalendar
             array(),
             EASY_APPOINTMENTS_VERSION
         );
+
+        wp_register_style(
+            'ea-full-calendar-modern-css',
+            EA_PLUGIN_URL . 'css/fullcalendar-modern.css',
+            array('ea-full-calendar-style'),
+            EASY_APPOINTMENTS_VERSION
+        );
+
+        wp_register_script(
+            'ea-full-calendar-modern-js',
+            EA_PLUGIN_URL . 'js/fullcalendar-modern.js',
+            array('jquery', 'ea-full-calendar'),
+            EASY_APPOINTMENTS_VERSION,
+            true
+        );
+    }
+
+    /**
+     * Resolve configured FullCalendar UI design ('default' or 'modern_month').
+     *
+     * @return string
+     */
+    protected function get_ui_style()
+    {
+        $style = $this->options->get_option_value('fullcalendar.ui_style', 'default');
+        return in_array($style, array('modern_month', 'modern_week'), true) ? 'modern_month' : 'default';
+    }
+
+    /**
+     * Resolve current visitor's FullCalendar data visibility scope ('all', 'own', or 'none'),
+     * mirroring EasyEAApiFullCalendar::get_items_permissions_check() and get_items().
+     *
+     * @return string
+     */
+    protected function get_calendar_data_scope()
+    {
+        if (current_user_can('manage_options')) {
+            return 'all';
+        }
+
+        if (is_user_logged_in()) {
+            $raw_roles = $this->options->get_option_value('fullcalendar.visible_roles', '[]');
+            $allowed_roles = is_array($raw_roles) ? $raw_roles : json_decode((string) $raw_roles, true);
+            $user = wp_get_current_user();
+
+            if (is_array($allowed_roles) && !empty($allowed_roles) && $user && !empty(array_intersect((array) $user->roles, $allowed_roles))) {
+                return 'all';
+            }
+
+            if (current_user_can('edit_posts') && !empty($this->options->get_option_value('fullcalendar.my_booking_full_calendar'))) {
+                return 'all';
+            }
+
+            $is_public = (bool) apply_filters('easy_ea_calendar_public_access', !empty($this->options->get_option_value('fullcalendar.public', '0')));
+            if (current_user_can('edit_posts') || $is_public) {
+                return 'own';
+            }
+
+            return 'none';
+        }
+
+        $is_public = (bool) apply_filters('easy_ea_calendar_public_access', !empty($this->options->get_option_value('fullcalendar.public', '0')));
+        return $is_public ? 'all' : 'none';
+    }
+
+    /**
+     * Return id/name filter options permitted for the current visibility scope.
+     *
+     * @param string $scope 'all', 'own', or 'none'
+     * @return array
+     */
+    protected function get_scoped_filter_options($scope)
+    {
+        if ($scope === 'none') {
+            return array('locations' => array(), 'workers' => array(), 'services' => array());
+        }
+
+        $map_rows = function ($rows) {
+            return array_map(function ($row) {
+                return array('id' => (string) $row->id, 'name' => (string) $row->name);
+            }, is_array($rows) ? $rows : array());
+        };
+
+        if ($scope === 'all') {
+            return array(
+                'locations' => $map_rows($this->models->get_all_rows('ea_locations', array(), array('name' => 'ASC'))),
+                'workers'   => $map_rows($this->models->get_all_rows('ea_staff', array(), array('name' => 'ASC'))),
+                'services'  => $map_rows($this->models->get_all_rows('ea_services', array(), array('name' => 'ASC'))),
+            );
+        }
+
+        // 'own' scope: expose only locations/services/workers present in the current user's own appointments.
+        global $wpdb;
+        $uid = get_current_user_id();
+        $app_table = $wpdb->prefix . 'ea_appointments';
+        $queries = array(
+            'locations' => $wpdb->prepare("SELECT DISTINCT t.id, t.name FROM {$wpdb->prefix}ea_locations t INNER JOIN {$app_table} a ON a.location = t.id WHERE a.user = %d ORDER BY t.name ASC", $uid), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            'workers'   => $wpdb->prepare("SELECT DISTINCT t.id, t.name FROM {$wpdb->prefix}ea_staff t INNER JOIN {$app_table} a ON a.worker = t.id WHERE a.user = %d ORDER BY t.name ASC", $uid), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            'services'  => $wpdb->prepare("SELECT DISTINCT t.id, t.name FROM {$wpdb->prefix}ea_services t INNER JOIN {$app_table} a ON a.service = t.id WHERE a.user = %d ORDER BY t.name ASC", $uid), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        );
+
+        $result = array();
+        foreach ($queries as $key => $sql) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+            $result[$key] = $map_rows($wpdb->get_results($sql));
+        }
+        return $result;
     }
 
     function get_time_format_by_locale($format = '00-24') {
@@ -106,6 +213,10 @@ class EasyEAFullCalendar
      */
     public function ea_full_calendar($atts)
     {
+        $ui_style = $this->get_ui_style();
+        $has_explicit_default_view = is_array($atts) && isset($atts['default_view']);
+        $has_explicit_views = is_array($atts) && isset($atts['views']);
+
         $code_params = shortcode_atts(array(
             'location'             => null,
             'service'              => null,
@@ -135,6 +246,17 @@ class EasyEAFullCalendar
             'column_header_format' => null,
         ), $atts);
 
+        if ($ui_style !== 'default') {
+            if (!$has_explicit_default_view) {
+                $code_params['default_view'] = 'month';
+            }
+            if (!$has_explicit_views) {
+                $code_params['views'] = 'month,agendaWeek,agendaDay,listMonth';
+            }
+        }
+
+        $raw_params = $code_params;
+
         // all those values are used inside JS code part, escape all values to be JS strings
         foreach ($code_params as $key => $value) {
             if ($value === null || $value === '0' || $value === '1' || strlen($value) < 4) {
@@ -149,16 +271,23 @@ class EasyEAFullCalendar
         wp_enqueue_script('underscore');
         wp_enqueue_script('ea-validator');
         wp_enqueue_script('ea-full-calendar');
+        wp_enqueue_style('ea-full-calendar-style');
+
+        $customCss = $this->options->get_option_value('custom.css', '');
+        $id = uniqid();
+
+        if ($ui_style !== 'default') {
+            wp_enqueue_style('ea-full-calendar-modern-css');
+            wp_enqueue_script('ea-full-calendar-modern-js');
+            if (!empty($this->options->get_option_value('fullcalendar.manage_appointment.show'))) {
+                wp_enqueue_style('dashicons');
+            }
+            return $this->render_modern_calendar($id, $ui_style, $raw_params, $customCss);
+        }
 
         // add thickbox styles
         wp_enqueue_style('thickbox.css', includes_url('/js/thickbox/thickbox.css'), null, '1.0');
-
-        wp_enqueue_style('ea-full-calendar-style');
         wp_enqueue_style('ea-full-calendar-custom-css');
-
-        $customCss = $this->options->get_option_value('custom.css', '');
-
-        $id = uniqid();
 
         $show_week_numbers = $code_params['show_week'] === '1' ? 'true' : 'false';
         $is_rtl = $code_params['rtl'] === '1' ? 'true' : 'false';
@@ -376,6 +505,175 @@ class EasyEAFullCalendar
             wp_add_inline_script('ea-full-calendar', $script_section_clean, 'after');
         } else {
             $html .= $script_section;
+        }
+
+        return $html;
+    }
+
+    /**
+     * Render Modern 2026 FullCalendar markup and config.
+     *
+     * @param string $id
+     * @param string $ui_style
+     * @param array  $params
+     * @param string $customCss
+     * @return string
+     */
+    protected function render_modern_calendar($id, $ui_style, $params, $customCss)
+    {
+        $wrap_id = 'ea-fc-modern-' . $id;
+        $cal_id  = 'ea-full-calendar-' . $id;
+        $dir_attr = ($params['rtl'] === '1') ? ' dir="rtl"' : '';
+
+        $button_labels = array_pad(array_map('trim', explode(',', (string) $params['button_labels'])), 5, '');
+        $statuses = $this->logic->getStatus();
+        $service_color = ($params['color'] === 'service');
+        $data_scope = $this->get_calendar_data_scope();
+        $show_filters = ($data_scope !== 'none');
+        $filter_options = $this->get_scoped_filter_options($data_scope);
+
+        $config = array(
+            'wrapId'             => $wrap_id,
+            'calId'              => $cal_id,
+            'uiStyle'            => $ui_style,
+            'dataScope'          => $data_scope,
+            'showFilters'        => $show_filters,
+            'location'           => $params['location'] !== null ? (string) $params['location'] : '',
+            'service'            => $params['service'] !== null ? (string) $params['service'] : '',
+            'worker'             => $params['worker'] !== null ? (string) $params['worker'] : '',
+            'serviceColor'       => $service_color,
+            'hideCancelled'      => (string) $params['hide_cancelled'],
+            'titleField'         => (string) $params['title_field'],
+            'defaultView'        => (string) $params['default_view'],
+            'views'              => (string) $params['views'],
+            'isRTL'              => ($params['rtl'] === '1'),
+            'timeFormat'         => (string) $params['time_format'],
+            'displayEventEnd'    => !empty($params['display_event_end']),
+            'weekNumbers'        => ($params['show_week'] === '1'),
+            'firstDay'           => (int) $params['start_of_week'],
+            'defaultDate'        => (string) $params['default_date'],
+            'minDate'            => $params['min_date'],
+            'maxDate'            => $params['max_date'],
+            'monthHeaderFormat'  => (string) $params['month_header_format'],
+            'weekHeaderFormat'   => (string) $params['week_header_format'],
+            'dayHeaderFormat'    => (string) $params['day_header_format'],
+            'columnHeaderFormat' => $params['column_header_format'],
+            'dayNamesShort'      => array_map('trim', explode(',', (string) $params['day_names_short'])),
+            'dayNames'           => array_map('trim', explode(',', (string) $params['day_names'])),
+            'monthNamesShort'    => array_map('trim', explode(',', (string) $params['month_names_short'])),
+            'monthNames'         => array_map('trim', explode(',', (string) $params['month_names'])),
+            'buttonText'         => array(
+                'today' => $button_labels[0] ?: __('Today', 'easy-appointments'),
+                'month' => $button_labels[1] ?: __('Month', 'easy-appointments'),
+                'week'  => $button_labels[2] ?: __('Week', 'easy-appointments'),
+                'day'   => $button_labels[3] ?: __('Day', 'easy-appointments'),
+                'list'  => $button_labels[4] ?: __('List', 'easy-appointments'),
+            ),
+            'eventShow'          => !empty($this->options->get_option_value('fullcalendar.event.show')),
+            'manageShow'         => !empty($this->options->get_option_value('fullcalendar.manage_appointment.show')),
+            'currentUser'        => get_current_user_id(),
+            'canManageAll'       => current_user_can('manage_options'),
+            'ajaxUrl'            => admin_url('admin-ajax.php'),
+            'locations'          => $filter_options['locations'],
+            'workers'            => $filter_options['workers'],
+            'services'           => $filter_options['services'],
+            'statusLabels'       => array(
+                'confirmed' => ucfirst($statuses['confirmed']),
+                'pending'   => ucfirst($statuses['pending']),
+                'reserved'  => ucfirst($statuses['reservation']),
+                'canceled'  => ucfirst($statuses['canceled']),
+                'expired'   => __('Expired', 'easy-appointments'),
+                'abandoned' => __('Abandoned', 'easy-appointments'),
+            ),
+            'i18n'               => array(
+                'allLocations' => __('All Locations', 'easy-appointments'),
+                'allStaff'     => __('All Staff', 'easy-appointments'),
+                'allServices'  => __('All Services', 'easy-appointments'),
+                'loading'      => __('Loading appointment details...', 'easy-appointments'),
+                'loadFailed'   => __('Failed to load appointment details.', 'easy-appointments'),
+                'updatedOk'    => __('Updated successfully.', 'easy-appointments'),
+                'updatedErr'   => __('Failed to update.', 'easy-appointments'),
+                'close'        => __('Close', 'easy-appointments'),
+            ),
+        );
+
+        $status_pills = array(
+            'confirmed' => ucfirst($statuses['confirmed']),
+            'pending'   => ucfirst($statuses['pending']),
+            'reserved'  => ucfirst($statuses['reservation']),
+        );
+        if ((string) $params['hide_cancelled'] !== '1') {
+            $status_pills['canceled'] = ucfirst($statuses['canceled']);
+        }
+
+        ob_start();
+        ?>
+        <div id="<?php echo esc_attr($wrap_id); ?>" class="ea-fc-modern ea-fc-theme-month"<?php echo $dir_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+            <div class="ea-fc-modern-head">
+                <div class="ea-fc-modern-brand">
+                    <span class="ea-fc-brand-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                        </svg>
+                    </span>
+                    <span><?php esc_html_e('Booking Calendar', 'easy-appointments'); ?></span>
+                </div>
+                <div class="ea-fc-view-switcher"></div>
+            </div>
+            <div class="ea-fc-modern-toolbar">
+                <div class="ea-fc-modern-nav">
+                    <button type="button" class="ea-fc-btn ea-fc-nav-today"><?php echo esc_html($config['buttonText']['today']); ?></button>
+                    <div class="ea-fc-nav-arrows">
+                        <button type="button" class="ea-fc-btn ea-fc-btn-icon ea-fc-nav-prev" aria-label="<?php esc_attr_e('Previous', 'easy-appointments'); ?>">&lsaquo;</button>
+                        <button type="button" class="ea-fc-btn ea-fc-btn-icon ea-fc-nav-next" aria-label="<?php esc_attr_e('Next', 'easy-appointments'); ?>">&rsaquo;</button>
+                    </div>
+                    <h2 class="ea-fc-modern-title"></h2>
+                </div>
+                <?php if ($show_filters) : ?>
+                <div class="ea-fc-modern-controls">
+                    <select class="ea-fc-filter-select ea-fc-filter-location" data-filter="location" aria-label="<?php esc_attr_e('Filter by location', 'easy-appointments'); ?>"></select>
+                    <select class="ea-fc-filter-select ea-fc-filter-service" data-filter="service" aria-label="<?php esc_attr_e('Filter by service', 'easy-appointments'); ?>"></select>
+                    <select class="ea-fc-filter-select ea-fc-filter-worker" data-filter="worker" aria-label="<?php esc_attr_e('Filter by staff', 'easy-appointments'); ?>"></select>
+                    <div class="ea-fc-search-wrap">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <input type="search" class="ea-fc-search-input" placeholder="<?php esc_attr_e('Search bookings...', 'easy-appointments'); ?>" aria-label="<?php esc_attr_e('Search bookings', 'easy-appointments'); ?>">
+                    </div>
+                </div>
+                <?php endif; ?>
+            </div>
+            <?php if (!$service_color && $show_filters) : ?>
+                <div class="ea-fc-modern-subbar">
+                    <div class="ea-fc-status-pills">
+                        <?php foreach ($status_pills as $status_key => $status_text) : ?>
+                            <button type="button" class="ea-fc-status-pill" data-status="<?php echo esc_attr($status_key); ?>">
+                                <span class="ea-fc-dot ea-fc-dot-<?php echo esc_attr($status_key); ?>"></span>
+                                <span class="ea-fc-status-label"><?php echo esc_html($status_text); ?></span>
+                                <span class="ea-fc-status-count">0</span>
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+                    <button type="button" class="ea-fc-clear-filters" style="display:none;"><?php esc_html_e('Reset filters', 'easy-appointments'); ?></button>
+                </div>
+            <?php endif; ?>
+            <div id="<?php echo esc_attr($cal_id); ?>" class="ea-fc-modern-grid"></div>
+        </div>
+        <?php if (!empty($customCss)) : ?>
+            <style><?php echo wp_strip_all_tags($customCss); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></style>
+        <?php endif; ?>
+        <?php
+        $html = ob_get_clean();
+
+        $init_js = 'jQuery(document).ready(function(){ if (window.EAModernFullCalendar) { window.EAModernFullCalendar.init(' . wp_json_encode($config) . '); } });';
+        if (wp_script_is('ea-full-calendar-modern-js', 'enqueued')) {
+            wp_add_inline_script('ea-full-calendar-modern-js', $init_js, 'after');
+        } else {
+            $html .= '<script>' . $init_js . '</script>';
         }
 
         return $html;

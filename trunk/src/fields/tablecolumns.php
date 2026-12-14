@@ -260,6 +260,7 @@ class EATableColumns
             'style.calendar_slot_fill',
             'style.slot_fill_color',
             'form.style',
+            'fullcalendar.ui_style',
         );
 
         foreach ($ea_settings as $key => $value) {

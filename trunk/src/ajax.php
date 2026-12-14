@@ -4123,6 +4123,7 @@ class EAAjax
             'fullcalendar.event.show'       => '0',
             'fullcalendar.event.title_fields'       => '',
             'fullcalendar.event.template'   => '',
+            'fullcalendar.ui_style'         => 'default',
             'shortcode.compress'            => '1',
             'label.from_to'                 => '0',
             'user.access.appointments'      => '',
