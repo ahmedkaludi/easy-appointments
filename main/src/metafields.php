@@ -28,6 +28,7 @@ class EasyEAMetaFields
             'SELECT'   => __('Text', 'easy-appointments'),
             'PHONE'    => __('Phone', 'easy-appointments'),
             'EMAIL'    => __('Email', 'easy-appointments'),
+            'FILE'     => __('File', 'easy-appointments'),
         );
     }
 

@@ -424,12 +424,12 @@
             var filter = this.getFilter();
             var that = this;
 
-            this.showMessage('Loading table...', true);
+            this.showMessage((ea_settings['trans.loading-table'] || 'Loading table...'), true);
 
             this.collection.fetch({data: jQuery.param(filter), reset: true}, {
                 error: function (response) {
                     that.showMessage('');
-                    alert('Error, try refresh again.');
+                    alert((ea_settings['trans.error-refresh'] || 'Error, try refresh again.'));
                 }
             });
         },
@@ -684,6 +684,8 @@
         edit_mode : false,
 
         events: {
+            "click .btn-status-confirm" : "confirmStatus",
+            "click .btn-status-cancel"  : "cancelStatus",
             "click .btn-edit"   : "edit",
             "click .btn-clone"  : "clone",
             "dblclick"          : "edit",
@@ -723,6 +725,77 @@
             this.serviceChanged();
 
             return this;
+        },
+
+        confirmStatus: function(e) {
+            if (e) e.preventDefault();
+            var id = this.model.get('id');
+            var msg = (ea_settings['trans.confirm-appointment-msg'] || 'Are you sure you want to mark appointment #%s as confirmed?').replace('%s', id);
+            if (typeof window.eaConfirm === 'function') {
+                var self = this;
+                window.eaConfirm({
+                    title: (ea_settings['trans.confirm-appointment-title'] || 'Confirm Appointment'),
+                    message: msg,
+                    confirmLabel: (ea_settings['trans.confirm'] || 'Confirm'),
+                    cancelLabel: (ea_settings['trans.cancel'] || 'Cancel'),
+                    isDanger: false,
+                    onConfirm: function() {
+                        self.updateStatus('confirmed');
+                    }
+                });
+            } else if (confirm(msg)) {
+                this.updateStatus('confirmed');
+            }
+        },
+
+        cancelStatus: function(e) {
+            if (e) e.preventDefault();
+            var id = this.model.get('id');
+            var msg = (ea_settings['trans.cancel-appointment-msg'] || 'Are you sure you want to cancel appointment #%s?').replace('%s', id);
+            if (typeof window.eaConfirm === 'function') {
+                var self = this;
+                window.eaConfirm({
+                    title: (ea_settings['trans.cancel-appointment-title'] || 'Cancel Appointment'),
+                    message: msg,
+                    confirmLabel: (ea_settings['trans.cancel-appointment'] || 'Cancel Appointment'),
+                    cancelLabel: (ea_settings['trans.cancel'] || 'Cancel'),
+                    isDanger: true,
+                    onConfirm: function() {
+                        self.updateStatus('canceled');
+                    }
+                });
+            } else if (confirm(msg)) {
+                this.updateStatus('canceled');
+            }
+        },
+
+        updateStatus: function(newStatus) {
+            var self = this;
+            var id = this.model.get('id');
+            jQuery.ajax({
+                url: (typeof ea_obj !== 'undefined' && ea_obj.ajax_url) ? ea_obj.ajax_url : ajaxurl,
+                type: 'POST',
+                data: {
+                    action: 'ea_change_appointment_status',
+                    id: id,
+                    status: newStatus,
+                    _wpnonce: (typeof ea_obj !== 'undefined' && ea_obj.ea_security_nonce) ? ea_obj.ea_security_nonce : ((typeof eaData !== 'undefined' && eaData.nonce) ? eaData.nonce : '')
+                },
+                success: function(res) {
+                    if (res && res.success) {
+                        self.model.set('status', newStatus);
+                        self.render();
+                    } else if (res && res.data && res.data.message) {
+                        alert(res.data.message);
+                    }
+                },
+                error: function(xhr) {
+                    var msg = (xhr && xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message)
+                        ? xhr.responseJSON.data.message
+                        : (ea_settings['trans.error-refresh'] || 'Error, try refresh again.');
+                    alert(msg);
+                }
+            });
         },
 
         /**
@@ -773,6 +846,13 @@
                 }
             });
 
+            var preserveService = (!this.model.isNew() && String(this.model.get('location') || '') === String(location))
+                ? String(this.model.get('service') || '')
+                : '';
+            var preserveWorker = (!this.model.isNew() && String(this.model.get('location') || '') === String(location))
+                ? String(this.model.get('worker') || '')
+                : '';
+
             this.$el.find('#ea-input-services').children().each(function(index, element) {
                 var value = jQuery(element).attr('value');
 
@@ -780,7 +860,7 @@
                     return;
                 }
 
-                if (_.indexOf(services, value) === -1 ) {
+                if (_.indexOf(services, value) === -1 && (!preserveService || String(value) !== preserveService)) {
                     jQuery(element).prop('disabled', true).hide();
                 }
             });
@@ -792,7 +872,7 @@
                     return;
                 }
 
-                if (_.indexOf(workers, value) === -1 ) {
+                if (_.indexOf(workers, value) === -1 && (!preserveWorker || String(value) !== preserveWorker)) {
                     jQuery(element).prop('disabled', true).hide();
                 }
             });
@@ -815,6 +895,12 @@
                 }
             });
 
+            var preserveWorker = (
+                !this.model.isNew() &&
+                String(this.model.get('location') || '') === String(location) &&
+                String(this.model.get('service') || '') === String(service)
+            ) ? String(this.model.get('worker') || '') : '';
+
             this.$el.find('#ea-input-workers').children().each(function(index, element) {
                 var value = jQuery(element).attr('value');
 
@@ -822,7 +908,7 @@
                     return;
                 }
 
-                if (_.indexOf(workers, value) === -1 ) {
+                if (_.indexOf(workers, value) === -1 && (!preserveWorker || String(value) !== preserveWorker)) {
                     jQuery(element).prop('disabled', true).hide();
                 }
             });
@@ -907,7 +993,7 @@
                         return worker.id;
                     });
                     // selected worker is not in vacation list exit
-                    if (jQuery.inArray(workerId, workerIds) === -1) {
+                    if (jQuery.inArray(String(workerId), jQuery.map(workerIds, String)) === -1) {
                         return true;
                     }
 
@@ -975,7 +1061,12 @@
                     }
                 } else {
                     if (!$(elem).is(':disabled')) {
-                        appointment.set($elem.data('prop'), $elem.val());
+                        var propName = $elem.data('prop');
+                        var propVal = $elem.val();
+                        if (!appointment.isNew() && (propName === 'location' || propName === 'service' || propName === 'worker') && (propVal === null || propVal === '')) {
+                            return;
+                        }
+                        appointment.set(propName, propVal);
                     }
                 }
 
@@ -1029,7 +1120,7 @@
         removeItem: function() {
             var view = this;
 
-            if (!confirm('Are you sure?')) {
+            if (!confirm((ea_settings['trans.are-you-sure'] || 'Are you sure?'))) {
                 return;
             }
 

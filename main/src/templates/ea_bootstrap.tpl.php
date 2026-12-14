@@ -84,7 +84,7 @@ defined( 'ABSPATH' ) || exit;
 
                 <% } %>
                 
-                <div class="form-group">
+                <div class="form-group ea-service-description-wrap">
                     <div class="col-sm-4"></div>
                     <div class="col-sm-8">
                         <div id="ea-service-description" class="ea-service-description"></div>
@@ -123,15 +123,11 @@ defined( 'ABSPATH' ) || exit;
                     <input id="<%- item.slug %>" name="<%- item.slug %>" type="hidden" value="<%- item.default_value %>" class="custom-field" />
                     <% return; } %>
                     <div class="form-group">
-                        <label for="<%- item.slug %>" class="col-sm-4 control-label"><%= item.label %> <% if (item.required == "1") { %>*<% }
-                            %></label>
+                        <label for="<%- item.slug %>" class="col-sm-4 control-label"><%= item.label %> <% if (item.required == "1") { %>*<% } %></label>
                         <div class="col-sm-8">
                             <!-- INPUT TYPE -->
                             <% if(item.type === 'INPUT') { %>
-                            <input id="<%- item.slug %>"  class="form-control custom-field" maxlength="499" type="text" name="<%- item.slug %>" placeholder="<%- item.mixed %>" value="<%- item.default_value %>"
-                            <% if (item.required == "1") { %>data-rule-required="true" data-msg-required="<%-
-                            settings['trans.field-required'] %>"<% } %> <% if (item.validation == "email") {
-                            %>data-rule-email="true" data-msg-email="<%- settings['trans.error-email'] %>"<% } %>>
+                            <input id="<%- item.slug %>"  class="form-control custom-field" maxlength="499" type="text" name="<%- item.slug %>" placeholder="<%- item.mixed %>" value="<%- item.default_value %>" <% if (item.required == "1") { %>data-rule-required="true" data-msg-required="<%- settings['trans.field-required'] %>"<% } %> <% if (item.validation == "email") { %>data-rule-email="true" data-msg-email="<%- settings['trans.error-email'] %>"<% } %>>
                             <!-- INPUT MASKED -->
                             <% } else if(item.type === 'MASKED') { %>
                             <input id="<%- item.slug %>" class="form-control custom-field masked-field" <% if (item.required == "1") { %>data-rule-required="true" data-msg-required="<%- settings['trans.field-required'] %>"<% } %> type="text" name="<%- item.slug %>" placeholder="<%- item.mixed %>" data-inputmask="'mask':'<%- item.default_value %>'" />
@@ -140,13 +136,10 @@ defined( 'ABSPATH' ) || exit;
                                 <?php require __DIR__ . '/phone.field.tpl.php';?>
                             <!-- EMAIL TYPE -->
                             <% } else if(item.type === 'EMAIL') { %>
-                            <input id="<%- item.slug %>" class="form-control custom-field" maxlength="499" type="text" name="<%- item.slug %>" placeholder="<%- item.mixed %>" value="<%- item.default_value %>"
-                            <% if (item.required == "1") { %>data-rule-required="true" data-msg-required="<%- settings['trans.field-required'] %>"<% } %> data-rule-email="true" data-msg-email="<%- settings['trans.error-email'] %>">
+                            <input id="<%- item.slug %>" class="form-control custom-field" maxlength="499" type="text" name="<%- item.slug %>" placeholder="<%- item.mixed %>" value="<%- item.default_value %>" <% if (item.required == "1") { %>data-rule-required="true" data-msg-required="<%- settings['trans.field-required'] %>"<% } %> data-rule-email="true" data-msg-email="<%- settings['trans.error-email'] %>">
                             <!-- SELECT TYPE -->
                             <% } else if(item.type === 'SELECT') { %>
-                            <select id="<%- item.slug %>" class="form-control custom-field" name="<%- item.slug %>" <% if (item.required ==
-                            "1") { %>aria-required="true" <% if (item.required == "1") { %>data-rule-required="true"<% }
-                            %> data-msg-required="<%- settings['trans.field-required'] %>"<% } %>>
+                            <select id="<%- item.slug %>" class="form-control custom-field" name="<%- item.slug %>" <% if (item.required == "1") { %>aria-required="true" <% if (item.required == "1") { %>data-rule-required="true"<% } %> data-msg-required="<%- settings['trans.field-required'] %>"<% } %>>
                             <% _.each(item.mixed.split(','),function(i,k,l) { %>
                             <% if (i == "-") { %>
                             <option value="">-</option>
@@ -156,9 +149,24 @@ defined( 'ABSPATH' ) || exit;
                             </select>
                             <!-- TEXTAREA TYPE -->
                             <% } else if(item.type === 'TEXTAREA') { %>
-                            <textarea id="<%- item.slug %>" class="form-control custom-field" rows="3" maxlength="499" style="height: auto;" placeholder="<%- item.mixed %>"
-                                      name="<%- item.slug %>" <% if (item.required == "1") { %>data-rule-required="true"
-                            data-msg-required="<%- settings['trans.field-required'] %>"<% } %>></textarea>
+                            <textarea id="<%- item.slug %>" class="form-control custom-field" rows="3" maxlength="499" style="height: auto;" placeholder="<%- item.mixed %>" name="<%- item.slug %>" <% if (item.required == "1") { %>data-rule-required="true" data-msg-required="<%- settings['trans.field-required'] %>"<% } %>></textarea>
+                            <!-- FILE TYPE -->
+                            <% } else if(item.type === 'FILE') { %>
+                            <%
+                                var eaFileExts = (item.mixed && String(item.mixed).trim() !== '') ? String(item.mixed).trim() : 'pdf,jpg,jpeg,png,doc,docx';
+                                var eaFileAccept = _.map(eaFileExts.split(','), function(ext) {
+                                    ext = ext.trim().replace(/^\.+/, '');
+                                    return ext ? '.' + ext : '';
+                                }).filter(Boolean).join(',');
+                                var eaFileMaxMb = parseInt(item.default_value, 10) || 5;
+                                if (eaFileMaxMb < 1) { eaFileMaxMb = 5; }
+                            %>
+                            <div class="ea-file-upload-wrap" data-field-id="<%- item.id %>" data-allowed="<%- eaFileExts %>" data-max-mb="<%- eaFileMaxMb %>">
+                                <input id="<%- item.slug %>-file" class="form-control custom-field dummy ea-file-input" type="file" name="<%- item.slug %>_file" accept="<%- eaFileAccept %>" <% if (item.required == "1") { %>data-rule-required="true" data-msg-required="<%- settings['trans.field-required'] %>"<% } %> />
+                                <input id="<%- item.slug %>" type="hidden" class="custom-field ea-file-value" name="<%- item.slug %>" value="" />
+                                <div class="ea-file-hint"><%- settings['trans.file-allowed-types'] %> <%- eaFileExts %> (<%- settings['trans.file-max-size'] %> <%- eaFileMaxMb %> MB)</div>
+                                <div class="ea-file-status" style="display:none;"></div>
+                            </div>
                             <% } %>
                         </div>
                     </div>
@@ -167,22 +175,22 @@ defined( 'ABSPATH' ) || exit;
                     <div class="form-group" style="display:none;">
                         <div class="block"></div>
                         <label class="ea-label col-sm-4 control-label">
-                            <?php echo esc_html('Repeat Appointement','easy-appointments'); ?>
+                            <?php esc_html_e('Repeat Appointment', 'easy-appointments'); ?>
                         </label>
                         <div class="col-sm-8">
                             <select id="repeat_booking" data-c="repeat_booking" class="filter form-control">
-                                <option value="0"><?php echo esc_html('Does Not Repeat','easy-appointments'); ?></option>
-                                <option value="1"><?php echo esc_html('Repeat Weekly','easy-appointments'); ?></option>
-                                <option value="2"><?php echo esc_html('Custom','easy-appointments'); ?></option>
+                                <option value="0"><?php esc_html_e('Does Not Repeat', 'easy-appointments'); ?></option>
+                                <option value="1"><?php esc_html_e('Repeat Weekly', 'easy-appointments'); ?></option>
+                                <option value="2"><?php esc_html_e('Custom', 'easy-appointments'); ?></option>
                             </select>
                         </div>
                         <input type="hidden" name="repeat_booking" value="0" />
                         <input type="hidden" name="repeat_start_date" value="0" />
                         <input type="hidden" name="repeat_end_date" value="0" />
                         <div id="recurrence-summary" class="mt-3 text-muted" style="display: none; padding:20px;">
-                            <strong><?php echo esc_html('Repeat every','easy-appointments'); ?>:</strong> <span id="summary-repeat-week"></span><br>
-                            <strong><?php echo esc_html('Starts','easy-appointments'); ?>:</strong> <span id="summary-start-date"></span><br>
-                            <strong><?php echo esc_html('Ends','easy-appointments'); ?>:</strong> <span id="summary-end-date"></span>
+                            <strong><?php esc_html_e('Repeat every', 'easy-appointments'); ?>:</strong> <span id="summary-repeat-week"></span><br>
+                            <strong><?php esc_html_e('Starts', 'easy-appointments'); ?>:</strong> <span id="summary-start-date"></span><br>
+                            <strong><?php esc_html_e('Ends', 'easy-appointments'); ?>:</strong> <span id="summary-end-date"></span>
                         </div>
                     </div>
                     
@@ -239,7 +247,7 @@ defined( 'ABSPATH' ) || exit;
                     echo apply_filters('easy_ea_razorpay_checkout', ''); ?>
 
                     <div class="form-group">
-                        <div class="col-sm-12 ea-actions-group" style="display: inline-flex; align-items: center; justify-content: center;">
+                        <div class="col-sm-12 ea-actions-group">
                             <?php 
                             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
                             echo apply_filters('easy_ea_checkout_button', '<button class="ea-btn ea-submit btn btn-primary booking-button"><%- settings[\'trans.submit_button_text\'] %></button>'); ?>
@@ -256,29 +264,29 @@ defined( 'ABSPATH' ) || exit;
 <div id="ea-loader"></div>
 
 <div id="custom-recurrence-modal" style="display:none; position:fixed; top:20%; left:50%; transform:translateX(-50%); background:#fff; padding:20px; border:1px solid #ccc; border-radius:8px; z-index:10000; width:420px;">
-  <h4>Custom recurrence</h4>
+  <h4><?php esc_html_e('Custom recurrence', 'easy-appointments'); ?></h4>
     <div class="row">
-        <label class="col-sm-4"><?php echo esc_html('Repeat every','easy-appointments'); ?></label>
-        <input type="number" min="1" id="modal-repeat-week" value="2" class="col-sm-4"> <?php echo esc_html('weeks','easy-appointments'); ?>
+        <label class="col-sm-4"><?php esc_html_e('Repeat every', 'easy-appointments'); ?></label>
+        <input type="number" min="1" id="modal-repeat-week" value="2" class="col-sm-4"> <?php esc_html_e('weeks', 'easy-appointments'); ?>
     </div>
 
     <div class="mt-3 row" style="margin-top: 10px;">
-        <label class="col-sm-4"><?php echo esc_html('Starts','easy-appointments'); ?></label>
+        <label class="col-sm-4"><?php esc_html_e('Starts', 'easy-appointments'); ?></label>
         <input class="col-sm-4" type="date" id="modal-start-date" />
     </div>
 
     <div class="mt-3">
-        <label><?php echo esc_html('Ends','easy-appointments'); ?></label><br>
+        <label><?php esc_html_e('Ends', 'easy-appointments'); ?></label><br>
         <input type="radio" name="modal-end-type" value="never" id="modal-end-never" checked> 
-        <label for="modal-end-never"><?php echo esc_html('Never','easy-appointments'); ?></label><br>
+        <label for="modal-end-never"><?php esc_html_e('Never', 'easy-appointments'); ?></label><br>
         <input type="radio" name="modal-end-type" value="date" id="modal-end-on"> 
-        <label for="modal-end-on"><?php echo esc_html('On','easy-appointments'); ?></label>
+        <label for="modal-end-on"><?php esc_html_e('On', 'easy-appointments'); ?></label>
         <input type="date" id="modal-end-date" disabled>
     </div>
 
   <div class="mt-3" style="margin-top: 10px;">
-    <button type="button" id="modal-save-btn" class="btn btn-primary"><?php echo esc_html('Done','easy-appointments'); ?></button>
-    <button type="button" id="modal-cancel-btn" class="btn btn-default"><?php echo esc_html('Cancel','easy-appointments'); ?></button>
+    <button type="button" id="modal-save-btn" class="btn btn-primary"><?php esc_html_e('Done', 'easy-appointments'); ?></button>
+    <button type="button" id="modal-cancel-btn" class="btn btn-default"><?php esc_html_e('Cancel', 'easy-appointments'); ?></button>
   </div>
 </div>
 

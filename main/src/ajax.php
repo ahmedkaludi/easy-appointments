@@ -103,13 +103,17 @@ class EAAjax
         add_action('wp_ajax_ea_month_status', array($this, 'ajax_month_status'));
         add_action('wp_ajax_nopriv_ea_month_status', array($this, 'ajax_month_status'));
         add_action('wp_ajax_ea_search_customers', array($this, 'ajax_search_customers'));
-        add_action('wp_ajax_nopriv_ea_search_customers', array($this, 'ajax_search_customers'));
         add_action('wp_ajax_ea_get_customer_detail', array($this, 'ajax_customer_detail'));
-        add_action('wp_ajax_nopriv_ea_get_customer_detail', array($this, 'ajax_customer_detail'));
         add_action('wp_ajax_ea_update_customer_data', array($this, 'ea_update_customer_data'));
 
         add_action('wp_ajax_ea_notify_admin_booking_issue', array($this, 'ajax_notify_admin_booking_issue'));
         add_action('wp_ajax_nopriv_ea_notify_admin_booking_issue', array($this, 'ajax_notify_admin_booking_issue'));
+
+        add_action('wp_ajax_ea_submit_feedback', array($this, 'ajax_submit_feedback'));
+        add_action('wp_ajax_nopriv_ea_submit_feedback', array($this, 'ajax_submit_feedback'));
+
+        add_action('wp_ajax_ea_upload_custom_file', array($this, 'ajax_upload_custom_file'));
+        add_action('wp_ajax_nopriv_ea_upload_custom_file', array($this, 'ajax_upload_custom_file'));
 
         // end frontend
         add_action('easy_ea_new_app', array($this, 'add_customer_data'), 1000);
@@ -206,6 +210,7 @@ class EAAjax
             add_action('wp_ajax_ea_full_export', [$this, 'ea_ajax_full_export']);
             add_action('wp_ajax_ea_full_import', [$this, 'ea_ajax_full_import']);
             add_action('wp_ajax_ea_export_appointments_excel', [$this,'ea_export_appointments_excel']);
+            add_action('wp_ajax_ea_delete_feedback', array($this, 'ajax_delete_feedback'));
 
             
         }
@@ -538,7 +543,8 @@ class EAAjax
                     case 'created_date':
                     case 'booking_date':
                     case 'booking_created':
-                        $csv_row[] = $row->created ?? '';
+                        $created_raw = $row->created ?? '';
+                        $csv_row[] = !empty($created_raw) ? get_date_from_gmt($created_raw, 'Y-m-d H:i:s') : '';
                         break;
                     default:
                         if (isset($meta_fields_by_slug[$column])) {
@@ -608,6 +614,7 @@ class EAAjax
             if (function_exists('wp_raise_memory_limit')) {
                 wp_raise_memory_limit('admin');
             }
+            // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- Used for long-running export process.
             @set_time_limit(300);
 
             global $wpdb;
@@ -640,6 +647,7 @@ class EAAjax
                 $encoded = json_encode($export, JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_UNESCAPED_UNICODE);
             }
 
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Direct JSON output for download.
             echo $encoded;
             exit;
         } else {
@@ -650,7 +658,7 @@ class EAAjax
     public function ea_ajax_full_import() {
 
         if (! isset( $_REQUEST['_wpnonce'] ) || !wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'ea_ajax_check_nonce' )) {
-            wp_send_json_error('Unauthorized');
+            wp_send_json_error( esc_html__( 'Security check failed (Invalid or expired nonce). Please refresh the page and try again.', 'easy-appointments' ) );
         }
 
         $this->validate_access_rights( 'tools' );
@@ -658,31 +666,45 @@ class EAAjax
         if (function_exists('wp_raise_memory_limit')) {
             wp_raise_memory_limit('admin');
         }
+        // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- Used for long-running import process.
         @set_time_limit(300);
+        // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- Used for long-running import process.
+        @ini_set('max_execution_time', '300');
+
+        $content_length = isset( $_SERVER['CONTENT_LENGTH'] ) ? (int) $_SERVER['CONTENT_LENGTH'] : 0;
+        if ( $content_length > 0 && empty( $_POST ) && empty( $_FILES ) ) {
+            $post_max = ini_get( 'post_max_size' );
+            /* translators: %s: post_max_size value */
+            wp_send_json_error( sprintf( esc_html__( 'The uploaded file exceeds the server post_max_size directive (%s). Please increase post_max_size and upload_max_filesize in php.ini.', 'easy-appointments' ), $post_max ) );
+        }
 
         if (
             ! isset( $_FILES['file'] ) ||
             ! isset( $_FILES['file']['error'], $_FILES['file']['tmp_name'] )
         ) {
-            wp_send_json_error( esc_html__( 'No file uploaded', 'easy-appointments' ) );
+            wp_send_json_error( esc_html__( 'No file was uploaded or received by the server.', 'easy-appointments' ) );
         }
 
         $file_error = absint( wp_unslash( $_FILES['file']['error'] ) );
 
         if ( UPLOAD_ERR_OK !== $file_error ) {
             $upload_errors = array(
-                UPLOAD_ERR_INI_SIZE   => esc_html__( 'File exceeds upload_max_filesize', 'easy-appointments' ),
-                UPLOAD_ERR_FORM_SIZE  => esc_html__( 'File exceeds MAX_FILE_SIZE', 'easy-appointments' ),
-                UPLOAD_ERR_PARTIAL    => esc_html__( 'File partially uploaded', 'easy-appointments' ),
-                UPLOAD_ERR_NO_FILE    => esc_html__( 'No file uploaded', 'easy-appointments' ),
-                UPLOAD_ERR_NO_TMP_DIR => esc_html__( 'Missing temp folder', 'easy-appointments' ),
-                UPLOAD_ERR_CANT_WRITE => esc_html__( 'Failed to write file', 'easy-appointments' ),
-                UPLOAD_ERR_EXTENSION  => esc_html__( 'Upload stopped by extension', 'easy-appointments' ),
+                /* translators: %s: upload_max_filesize value */
+                UPLOAD_ERR_INI_SIZE   => sprintf( esc_html__( 'The uploaded file exceeds the upload_max_filesize directive in php.ini (Current limit: %s).', 'easy-appointments' ), ini_get( 'upload_max_filesize' ) ),
+                UPLOAD_ERR_FORM_SIZE  => esc_html__( 'The uploaded file exceeds the MAX_FILE_SIZE directive that was specified in the HTML form.', 'easy-appointments' ),
+                UPLOAD_ERR_PARTIAL    => esc_html__( 'The uploaded file was only partially uploaded. Please check your network connection and try again.', 'easy-appointments' ),
+                UPLOAD_ERR_NO_FILE    => esc_html__( 'No file was uploaded.', 'easy-appointments' ),
+                UPLOAD_ERR_NO_TMP_DIR => esc_html__( 'Missing a temporary folder on the server.', 'easy-appointments' ),
+                UPLOAD_ERR_CANT_WRITE => esc_html__( 'Failed to write file to disk. Check server disk space or folder permissions.', 'easy-appointments' ),
+                UPLOAD_ERR_EXTENSION  => esc_html__( 'A PHP extension stopped the file upload.', 'easy-appointments' ),
             );
 
-            $message = isset( $upload_errors[ $file_error ] )
-                ? $upload_errors[ $file_error ]
-                : esc_html__( 'Unknown upload error', 'easy-appointments' );
+            if ( isset( $upload_errors[ $file_error ] ) ) {
+                $message = $upload_errors[ $file_error ];
+            } else {
+                /* translators: %d: Error code */
+                $message = sprintf( esc_html__( 'Unknown file upload error (Code: %d).', 'easy-appointments' ), $file_error );
+            }
 
             wp_send_json_error( $message );
         }
@@ -690,7 +712,7 @@ class EAAjax
         $tmp_name = sanitize_text_field( wp_unslash( $_FILES['file']['tmp_name'] ) );
 
         if ( ! is_uploaded_file( $tmp_name ) ) {
-            wp_send_json_error( esc_html__( 'Invalid uploaded file.', 'easy-appointments' ) );
+            wp_send_json_error( esc_html__( 'Invalid uploaded file: File was not uploaded via HTTP POST.', 'easy-appointments' ) );
         }
 
         $json = file_get_contents( $tmp_name );
@@ -710,6 +732,7 @@ class EAAjax
 
         if ( null === $data ) {
             $json_err = json_last_error_msg();
+            /* translators: %s: JSON error message */
             wp_send_json_error( sprintf( esc_html__( 'Invalid backup file: JSON parse error (%s)', 'easy-appointments' ), $json_err ) );
         }
 
@@ -718,6 +741,14 @@ class EAAjax
         }
 
         global $wpdb;
+
+        // Ensure tables exist before importing
+        if (isset($this->install) && method_exists($this->install, 'init_db')) {
+            $this->install->init_db();
+            if (method_exists($this->install, 'ea_create_customers_table')) {
+                $this->install->ea_create_customers_table();
+            }
+        }
 
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $wpdb->query('SET FOREIGN_KEY_CHECKS=0');
@@ -728,7 +759,7 @@ class EAAjax
 
             foreach ($this->get_ea_tables() as $table) {
 
-                if (!isset($data['tables'][$table])) {
+                if (!isset($data['tables'][$table]) || !is_array($data['tables'][$table])) {
                     continue;
                 }
 
@@ -737,9 +768,55 @@ class EAAjax
                 // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
                 $wpdb->query("TRUNCATE TABLE {$full}");
 
-                foreach ($data['tables'][$table] as $row) {
-                    // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-                    $wpdb->insert($full, $row);
+                $rows = $data['tables'][$table];
+                if (empty($rows)) {
+                    continue;
+                }
+
+                // Batch insert in chunks of 200 rows to prevent execution timeout on large datasets
+                $chunks = array_chunk($rows, 200);
+
+                foreach ($chunks as $chunk) {
+                    $first_row    = reset($chunk);
+                    $columns      = array_keys($first_row);
+                    $escaped_cols = array_map(function ($col) {
+                        return '`' . str_replace('`', '``', sanitize_key($col)) . '`';
+                    }, $columns);
+                    $col_list     = implode(', ', $escaped_cols);
+
+                    $values_sql       = array();
+                    $placeholders_all = array();
+
+                    foreach ($chunk as $row) {
+                        $row_placeholders = array();
+                        foreach ($columns as $col) {
+                            $val = isset($row[$col]) ? $row[$col] : null;
+                            if ($val === null) {
+                                $row_placeholders[] = 'NULL';
+                            } else {
+                                $values_sql[]       = $val;
+                                $row_placeholders[] = '%s';
+                            }
+                        }
+                        $placeholders_all[] = '(' . implode(', ', $row_placeholders) . ')';
+                    }
+
+                    $sql = "INSERT INTO {$full} ({$col_list}) VALUES " . implode(', ', $placeholders_all);
+
+                    if (!empty($values_sql)) {
+                        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+                        $prepared = $wpdb->prepare($sql, $values_sql);
+                    } else {
+                        $prepared = $sql;
+                    }
+
+                    // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+                    $result = $wpdb->query($prepared);
+                    if ($result === false) {
+                        /* translators: %s: database table name */
+                        $fallback_err = sprintf( esc_html__( 'Failed to insert into %s', 'easy-appointments' ), $table );
+                        throw new Exception( $wpdb->last_error ? $wpdb->last_error : $fallback_err );
+                    }
                 }
             }
 
@@ -751,7 +828,7 @@ class EAAjax
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching            
             $wpdb->query('SET FOREIGN_KEY_CHECKS=1');
 
-            wp_send_json_success('Import completed');
+            wp_send_json_success(esc_html__('Import completed successfully.', 'easy-appointments'));
 
         } catch (Exception $e) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -759,7 +836,8 @@ class EAAjax
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             $wpdb->query('SET FOREIGN_KEY_CHECKS=1');
 
-            wp_send_json_error('Import failed: ' . $e->getMessage());
+            /* translators: %s: Error message reason */
+            wp_send_json_error(sprintf(esc_html__('Import failed: %s', 'easy-appointments'), $e->getMessage()));
         }
     }
 
@@ -976,16 +1054,19 @@ class EAAjax
             $ids = array_values( array_unique( $ids ) );
         }
 
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing -- Nonce is verified in validate_admin_nonce() above.
         if ( empty( $ids ) && ! empty( $_REQUEST['ids'] ) ) {
-            $req_ids = is_array( $_REQUEST['ids'] ) ? $_REQUEST['ids'] : explode( ',', sanitize_text_field( wp_unslash( $_REQUEST['ids'] ) ) );
-            array_walk_recursive( $req_ids, function( $val ) use ( &$ids ) {
+            $raw_ids = wp_unslash( $_REQUEST['ids'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized below via absint.
+            $req_ids = is_array( $raw_ids ) ? $raw_ids : explode( ',', sanitize_text_field( $raw_ids ) );
+            foreach ( $req_ids as $val ) {
                 $int_val = absint( $val );
                 if ( $int_val > 0 ) {
                     $ids[] = $int_val;
                 }
-            } );
+            }
             $ids = array_values( array_unique( $ids ) );
         }
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing
 
         if ( empty( $ids ) ) {
             wp_send_json_error(
@@ -1202,11 +1283,6 @@ class EAAjax
 
         $orderPart = $this->models->get_order_by_part($mapping[$data['next']], true);
 
-        // Support multiple services from shortcode
-        if (!empty($data['service']) && strpos($data['service'], ',') !== false) {
-            $data['service_ids'] = array_filter(array_map('intval', explode(',', $data['service'])));
-        }
-
         $result = $this->models->get_next($data, $orderPart);
 
         $this->send_ok_json_result($result);
@@ -1235,9 +1311,18 @@ class EAAjax
         $slots = $this->filter_slots_by_vacation($slots, $worker, $date, $service);
 
         global $wpdb;
-        $day_of_week = gmdate('l', strtotime($date));
+        $day_of_week = gmdate('l', strtotime($date . ' UTC'));
         $time_now = current_time('timestamp', false);
-        $block_time = $time_now + intval($block_time) * 60;       
+        $block_time = $time_now + intval($block_time) * 60;
+        $conn_service_id = $service;
+        $is_multi_service = false;
+        if ($this->logic->is_multiple_services_enabled()) {
+            $parsed_sids = $this->logic->parse_service_ids($service);
+            if (!empty($parsed_sids)) {
+                $conn_service_id = $parsed_sids[0];
+                $is_multi_service = count($parsed_sids) > 1;
+            }
+        }
         $query1 = $wpdb->prepare("SELECT * FROM {$wpdb->prefix}ea_connections WHERE 
                 location = %d AND 
                 service = %d AND 
@@ -1246,9 +1331,13 @@ class EAAjax
                 (day_from IS NULL OR day_from <= %s)
                 ORDER BY day_to DESC
                 LIMIT 1",
-                $location, $service, $worker, $date);
+                $location, $conn_service_id, $worker, $date);
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
         $connection_details = $wpdb->get_row($query1);
+        if ($is_multi_service && is_object($connection_details)) {
+            // Repeat booking and multi-service both share recurrence_id; disable repeat when multiple services selected
+            $connection_details->repeat_booking = 0;
+        }
         $result =  array('calendar_slots' =>$slots, 'connection_details' => $connection_details);
        
 
@@ -1339,8 +1428,8 @@ class EAAjax
             return '';
         }
 
-        // Convert UTC ISO timestamp back to site timezone
-        $tz_string = function_exists('wp_timezone_string') ? wp_timezone_string() : get_option('timezone_string');
+        // Convert UTC ISO timestamp back to site timezone (WP 5.0+ compatible)
+        $tz_string = get_option('timezone_string');
         if (empty($tz_string)) {
             $offset = (float) get_option('gmt_offset', 0);
             $hours = (int) $offset;
@@ -1460,14 +1549,23 @@ class EAAjax
             return $slots;
         }
 
-        $service_row = $this->models->get_row('ea_services', $service);
-        $duration = $service_row ? intval($service_row->duration) : 0;
+        if ($this->logic->is_multiple_services_enabled()) {
+            $service_ids = $this->logic->parse_service_ids($service);
+            $duration = 0;
+            foreach ($service_ids as $sid) {
+                $svc_row = $this->models->get_row('ea_services', $sid);
+                $duration += $svc_row ? intval($svc_row->duration) : 0;
+            }
+        } else {
+            $service_row = $this->models->get_row('ea_services', $service);
+            $duration = $service_row ? intval($service_row->duration) : 0;
+        }
 
         $filtered = array();
         foreach ($slots as $slot) {
             $slot_start = $slot['value']; // e.g. '10:00'
             if ($duration > 0) {
-                $slot_end = gmdate('H:i', strtotime($date . ' ' . $slot_start . " + {$duration} minutes"));
+                $slot_end = $this->compute_appointment_end_time($date, $slot_start, $duration);
             } else {
                 $slot_end = $slot_start;
             }
@@ -1498,14 +1596,23 @@ class EAAjax
         $res_service = isset($_GET['service']) ? sanitize_text_field(wp_unslash($_GET['service'])) : '';
 
         if ($res_worker && $res_date && $res_start && $res_service) {
-            $svc_row = $this->models->get_row('ea_services', $res_service);
-            $dur = $svc_row ? intval($svc_row->duration) : 0;
+            if ($this->logic->is_multiple_services_enabled()) {
+                $res_sids = $this->logic->parse_service_ids($res_service);
+                $dur = 0;
+                foreach ($res_sids as $sid) {
+                    $svc_row = $this->models->get_row('ea_services', $sid);
+                    $dur += $svc_row ? intval($svc_row->duration) : 0;
+                }
+            } else {
+                $svc_row = $this->models->get_row('ea_services', $res_service);
+                $dur = $svc_row ? intval($svc_row->duration) : 0;
+            }
             $s_end = $dur > 0
-                ? gmdate('H:i', strtotime($res_date . ' ' . $res_start . " + {$dur} minutes"))
+                ? $this->compute_appointment_end_time($res_date, $res_start, $dur)
                 : $res_start;
 
             if ($this->is_slot_in_vacation($res_worker, $res_date, $res_start, $s_end)) {
-                $this->send_err_json_result('{"err":true,"message":"This time slot is not available because the employee is on vacation."}');
+                $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('This time slot is not available because the employee is on vacation.', 'easy-appointments'))));
             }
         }
 
@@ -1513,29 +1620,35 @@ class EAAjax
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce already validated
         $data = $_GET;
 
+        // Multi-service sequential booking (Option A: consecutive slots for one worker)
+        if ($this->logic->is_multiple_services_enabled()) {
+            $multi_sids = $this->logic->parse_service_ids(isset($data['service']) ? $data['service'] : '');
+            if (count($multi_sids) > 1) {
+                $this->create_multi_service_reservation($data, $multi_sids);
+                return;
+            }
+            if (count($multi_sids) === 1) {
+                $data['service'] = $multi_sids[0];
+            }
+        }
+
         $multiple_allowed = intval($this->options->get_option_value('is_multiple_booking_allowed', 0));
         $has_range = (!empty($data['end']) && $multiple_allowed === 1);
 
         // sanitize input keys
         $dont_remove = array(
-            'id','location','service','worker','name','email','phone',
+            'location','service','worker','name','email','phone',
             'date','start','end','end_date','description','status',
             'user','created','price','ip','session'
         );
-
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce already validated
-        $app_id = !empty($_REQUEST['id']) ? intval($_REQUEST['id']) : (!empty($_REQUEST['res_app']) ? intval($_REQUEST['res_app']) : 0);
 
         foreach ($data as $key => $rem) {
             if (!in_array($key, $dont_remove)) unset($data[$key]);
         }
 
-        if ($app_id > 0) {
-            $data['id'] = $app_id;
-        } else {
-            unset($data['id']);
-            $data['id'] = null;
-        }
+        // Unauthenticated pre-reservations must always create a new row
+        unset($data['id']);
+        $data['id'] = null;
         unset($data['action']);
 
         $block_time = (int)$this->options->get_option_value('block.time', 0);
@@ -1543,7 +1656,7 @@ class EAAjax
         // Load open slots
         $open_slots = $this->logic->get_open_slots(
             $data['location'], $data['service'], $data['worker'],
-            $data['date'], $app_id > 0 ? $app_id : null, true, $block_time
+            $data['date'], null, true, $block_time
         );
 
         $slots_list = array();
@@ -1578,8 +1691,7 @@ class EAAjax
                     continue;
                 }
 
-                $slot_end_time = strtotime($data['date'] . ' ' . $slot_start . " + {$duration} minutes");
-                $slot_end = gmdate('H:i', $slot_end_time);
+                $slot_end = $this->compute_appointment_end_time($data['date'], $slot_start, $duration);
 
                 $single_data = $data;
                 $single_data['start'] = $slot_start;
@@ -1602,7 +1714,7 @@ class EAAjax
             }
 
             if (empty($success_ids) || !$first_response) {
-                $this->send_err_json_result('{"err":true,"message":"Selected slots are no longer available"}');
+                $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Selected slots are no longer available', 'easy-appointments'))));
             }
 
             $first_response->_hash = wp_hash($first_response->id);
@@ -1616,16 +1728,16 @@ class EAAjax
             $service     = $this->models->get_row('ea_services', $data['service']);
             $slot_step   = isset($service->slot_step) ? intval($service->slot_step) : 30;
 
-            $start_ts = strtotime($data['date'] . ' ' . $data['start']);
-            $end_ts   = strtotime($data['date'] . ' ' . $data['end']);
+            $start_ts = strtotime($data['date'] . ' ' . $data['start'] . ' UTC');
+            $end_ts   = strtotime($data['date'] . ' ' . $data['end'] . ' UTC');
 
             if ($end_ts <= $start_ts) {
-                $end_ts = strtotime('+1 day', $end_ts);
+                $end_ts += 86400;
                 $data['end_date'] = gmdate('Y-m-d', $end_ts);
             }
 
             if ($end_ts <= $start_ts) {
-                $this->send_err_json_result('{"err":true,"message":"Invalid range"}');
+                $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Invalid range', 'easy-appointments'))));
             }
 
             // create map
@@ -1638,7 +1750,7 @@ class EAAjax
             for ($ts = $start_ts; $ts < $end_ts; $ts += $slot_step * 60) {
                 $t = gmdate('H:i', $ts);
                 if (!isset($open_map[$t]) || $open_map[$t] <= 0) {
-                    $this->send_err_json_result('{"err":true,"message":"Selected range not available"}');
+                    $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Selected range not available', 'easy-appointments'))));
                 }
             }
 
@@ -1658,33 +1770,22 @@ class EAAjax
             // ===========================
 
             $is_free = false;
-            $app_id  = isset($data['id']) ? (int)$data['id'] : 0;
 
-            if ($app_id > 0) {
-                $existing = $this->models->get_row('ea_appointments', $app_id);
-                if ($existing && !empty($existing->id)) {
+            foreach ($open_slots as $slot) {
+                if ($slot['value'] === $data['start'] && $slot['count'] > 0) {
                     $is_free = true;
+                    break;
                 }
             }
 
             if (!$is_free) {
-                foreach ($open_slots as $slot) {
-                    if ($slot['value'] === $data['start'] && $slot['count'] > 0) {
-                        $is_free = true;
-                        break;
-                    }
-                }
-            }
-
-            if (!$is_free) {
-                $this->send_err_json_result('{"err":true,"message":"Slot is taken"}');
+                $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Slot is taken', 'easy-appointments'))));
             }
 
             $service = $this->models->get_row('ea_services', $data['service']);
             $data['price'] = $service->price;
 
-            $end_time = strtotime($data['start'] . " + {$service->duration} minutes");
-            $data['end'] = gmdate('H:i', $end_time);
+            $data['end'] = $this->compute_appointment_end_time($data['date'], $data['start'], $service->duration);
         }
 
         // store metadata
@@ -1708,6 +1809,132 @@ class EAAjax
 
         $response->_hash = wp_hash($response->id);
         $this->send_ok_json_result($response);
+    }
+
+    /**
+     * Create consecutive reservation rows in ea_appointments for a multi-service booking.
+     *
+     * @param array $raw_input
+     * @param array $service_ids
+     */
+    private function create_multi_service_reservation($raw_input, $service_ids)
+    {
+        $table = 'ea_appointments';
+        $allowed = array(
+            'location', 'worker', 'name', 'email', 'phone',
+            'date', 'start', 'end_date', 'description', 'user', 'created'
+        );
+
+        $base = array();
+        foreach ($allowed as $key) {
+            if (isset($raw_input[$key])) {
+                $base[$key] = sanitize_text_field(wp_unslash($raw_input[$key]));
+            }
+        }
+
+        if (empty($base['end_date']) && !empty($base['date'])) {
+            $base['end_date'] = $base['date'];
+        }
+
+        $start_time = isset($base['start']) ? trim($base['start']) : '';
+        if (strpos($start_time, ',') !== false) {
+            $parts = array_filter(array_map('trim', explode(',', $start_time)));
+            $start_time = !empty($parts) ? reset($parts) : '';
+        }
+        $base['start'] = $start_time;
+
+        $block_time = (int) $this->options->get_option_value('block.time', 0);
+        $open_slots = $this->logic->get_open_slots(
+            $base['location'],
+            $service_ids,
+            $base['worker'],
+            $base['date'],
+            null,
+            true,
+            $block_time
+        );
+
+        $is_free = false;
+        foreach ($open_slots as $slot) {
+            if (isset($slot['value']) && $slot['value'] === $start_time && (int) $slot['count'] > 0) {
+                $is_free = true;
+                break;
+            }
+        }
+
+        if (!$is_free) {
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Slot is taken', 'easy-appointments'))));
+        }
+
+        $base['status']  = 'reservation';
+        $base['ip']      = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '';
+        $base['session'] = session_id();
+        if (is_user_logged_in()) {
+            $base['user'] = get_current_user_id();
+        }
+
+        $check_data = $base;
+        $check_data['service'] = $service_ids[0];
+        $check = $this->logic->can_make_reservation($check_data);
+        if (!$check['status']) {
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => $check['message'])));
+        }
+
+        $group_id     = 'ms_' . uniqid();
+        $cursor_ts    = strtotime($base['date'] . ' ' . $start_time . ' UTC');
+        $created_rows = array();
+
+        foreach ($service_ids as $sid) {
+            $svc = $this->models->get_row('ea_services', $sid);
+            if (!$svc || (int) $svc->duration <= 0) {
+                $this->rollback_reservations($created_rows);
+                $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Invalid service', 'easy-appointments'))));
+            }
+
+            $seg_start  = gmdate('H:i', $cursor_ts);
+            $seg_end    = $this->compute_appointment_end_time($base['date'], $seg_start, (int) $svc->duration);
+            $cursor_ts += ((int) $svc->duration * 60);
+
+            $seg_data = $base;
+            $seg_data['id']            = null;
+            $seg_data['service']       = $sid;
+            $seg_data['start']         = $seg_start;
+            $seg_data['end']           = $seg_end;
+            $seg_data['price']         = $svc->price;
+            $seg_data['recurrence_id'] = $group_id;
+
+            $res = $this->models->replace($table, $seg_data, true);
+            if ($res === false || empty($res->id)) {
+                $this->rollback_reservations($created_rows);
+                $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('DB error', 'easy-appointments'))));
+            }
+
+            $created_rows[] = $res;
+        }
+
+        $first_row = $created_rows[0];
+        $first_row->_hash = wp_hash($first_row->id);
+        $first_row->recurrence_id = $group_id;
+        $first_row->multi_service_ids = wp_list_pluck($created_rows, 'id');
+        $this->send_ok_json_result($first_row);
+    }
+
+    /**
+     * Abandon partially created reservations on multi-service failure.
+     *
+     * @param array $rows
+     */
+    private function rollback_reservations($rows)
+    {
+        foreach ($rows as $row) {
+            if (!empty($row->id)) {
+                $existing = $this->models->get_row('ea_appointments', $row->id, ARRAY_A);
+                if (!empty($existing)) {
+                    $existing['status'] = 'abandoned';
+                    $this->models->replace('ea_appointments', $existing, true);
+                }
+            }
+        }
     }
 
 
@@ -1734,6 +1961,8 @@ class EAAjax
             }
         }
 
+        unset($data['id']);
+        $data['id'] = null;
         unset($data['action']);
 
         $block_time = (int)$this->options->get_option_value('block.time', 0);
@@ -1741,21 +1970,11 @@ class EAAjax
         // Validate first slot
         $open_slots = $this->logic->get_open_slots($data['location'], $data['service'], $data['worker'], $data['date'], null, true, $block_time);
         $is_free    = false;
-        $app_id     = isset($data['id']) ? (int)$data['id'] : 0;
 
-        if ($app_id > 0) {
-            $existing = $this->models->get_row('ea_appointments', $app_id);
-            if ($existing && !empty($existing->id)) {
+        foreach ($open_slots as $value) {
+            if ($value['value'] === $data['start'] && $value['count'] > 0) {
                 $is_free = true;
-            }
-        }
-
-        if (!$is_free) {
-            foreach ($open_slots as $value) {
-                if ($value['value'] === $data['start'] && $value['count'] > 0) {
-                    $is_free = true;
-                    break;
-                }
+                break;
             }
         }
 
@@ -1796,7 +2015,7 @@ class EAAjax
             $data['location'], $data['service'], $data['worker'], $initial_date
         ));
 
-        $connection_end_date = isset($connection->day_to) ? strtotime($connection->day_to) : null;
+        $connection_end_date = isset($connection->day_to) ? strtotime($connection->day_to . ' UTC') : null;
 
         // If custom repeat range provided, use that
         if ($repeat_booking > 0 && $repeat_start_date) {
@@ -1810,9 +2029,9 @@ class EAAjax
 
         if ($repeat_end_date && $connection_end_date) {
             // Pick the earlier of the two
-            $repeat_end_ts = strtotime($repeat_end_date);            
+            $repeat_end_ts = strtotime($repeat_end_date . ' UTC');
             if ($repeat_end_ts < $connection_end_date) {
-                $connection_end_date = strtotime($repeat_end_date);
+                $connection_end_date = $repeat_end_ts;
             }
         }
 
@@ -1821,8 +2040,8 @@ class EAAjax
         $i = 0;
         while (true) {
             $offset_weeks = $i * max(1, $repeat_booking);
-            $current_date_ts = strtotime("+{$offset_weeks} weeks", strtotime($initial_date));
-            $current_end_date_ts = strtotime("+{$offset_weeks} weeks", strtotime($initial_end_date));
+            $current_date_ts = strtotime("+{$offset_weeks} weeks", strtotime($initial_date . ' UTC'));
+            $current_end_date_ts = strtotime("+{$offset_weeks} weeks", strtotime($initial_end_date . ' UTC'));
 
             if ($repeat_booking > 0 && $i > 0 && $connection_end_date && $current_date_ts > $connection_end_date) {
                 break;
@@ -1840,8 +2059,7 @@ class EAAjax
             }
 
             // Recalculate end time
-            $end_time = strtotime("{$data['start']} + {$service->duration} minutes");
-            $current_data['end'] = gmdate('H:i', $end_time);
+            $current_data['end'] = $this->compute_appointment_end_time($current_date, $data['start'], $service->duration);
 
             // Check if the slot is still available
             $open_slots = $this->logic->get_open_slots($data['location'], $data['service'], $data['worker'], $current_date, null, true, $block_time);
@@ -1913,13 +2131,13 @@ class EAAjax
 
         $app_id = !empty($data['id']) ? absint($data['id']) : 0;
         if (empty($app_id)) {
-            $this->send_err_json_result('{"err":true,"message":"Invalid appointment ID"}');
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Invalid appointment ID', 'easy-appointments'))));
         }
 
         $appointment = $this->models->get_row('ea_appointments', $app_id, ARRAY_A);
 
         if (empty($appointment) || empty($appointment['id'])) {
-            $this->send_err_json_result('{"err":true,"message":"Appointment not found"}');
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Appointment not found', 'easy-appointments'))));
         }
 
         if (isset($appointment['status']) && $appointment['status'] !== 'reservation') {
@@ -1928,17 +2146,20 @@ class EAAjax
                 $response->message = 'Ok';
                 $this->send_ok_json_result($response);
             }
-            $this->send_err_json_result('{"err":true,"message":"Invalid appointment status"}');
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Invalid appointment status', 'easy-appointments'))));
         }
 
         // check IP
-
         $remote_ip = isset( $_SERVER['REMOTE_ADDR'] )
             ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) )
             : '';
 
         if ( !empty($appointment['ip']) && $appointment['ip'] !== $remote_ip ) {
             $this->send_err_json_result( '{"err":true}' );
+        }
+
+        if (empty($appointment['token'])) {
+            $appointment['token'] = wp_generate_password(32, false);
         }
 
 
@@ -1948,9 +2169,9 @@ class EAAjax
             $recurrence_id = $appointment['recurrence_id'];
             $table_a = $wpdb->prefix . 'ea_appointments';
             // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-            $appointments = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table_a} WHERE recurrence_id = %s", $recurrence_id ), ARRAY_A );
+            $appointments = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table_a} WHERE recurrence_id = %s ORDER BY start ASC, id ASC", $recurrence_id ), ARRAY_A );
 
-            
+            $updated_appointments = array();
             foreach ($appointments as $appointment) {
                 $data['id'] = $appointment['id'];
                 $appointment = $this->models->get_row('ea_appointments', $data['id'], ARRAY_A);
@@ -1969,45 +2190,17 @@ class EAAjax
                 $response = $this->models->replace($table, $appointment, true);
 
                 $meta = $this->models->get_all_rows('ea_meta_fields');
-
-                foreach ($meta as $f) {
-                    $fields = array();
-                    $fields['app_id'] = $appointment['id'];
-                    $fields['field_id'] = $f->id;
-
-                    if (array_key_exists($f->slug, $data)) {
-                        // remove slashes and convert special chars
-                        $value = isset($data[$f->slug]) ? wp_unslash($data[$f->slug]) : '';
-                        if ($f->type === 'TEXTAREA') {
-                            $fields['value'] = sanitize_textarea_field($value);
-                        } else {
-                            $fields['value'] = sanitize_text_field($value);
-                        }
-                    } else if (array_key_exists(str_replace('-', '_', $f->slug), $data)) {
-                        // FIX for issue with pay_pal field that have _ in data but real slug has -
-                        // remove slashes and convert special chars
-                        $key = str_replace('-', '_', $f->slug);
-                        $value = wp_unslash($data[$key]);
-
-                        if ($f->type === 'TEXTAREA') {
-                            $fields['value'] = sanitize_textarea_field($value);
-                        } else {
-                            $fields['value'] = sanitize_text_field($value);
-                        }
-                    } else {
-                        $fields['value'] = '';
-                    }
-
-                    $response = $response && $this->models->replace('ea_fields', $fields, true, true);
-                }
+                $response = $this->save_appointment_meta_fields($appointment['id'], $data, $meta, $response);
+                $updated_appointments[] = $appointment;
                 // trigger new appointment
                 do_action('easy_ea_new_app', $appointment['id'], $appointment, true);
 
                 // trigger new appointment from customer
             }
-            do_action('easy_ea_new_app_from_customer', $appointment['id'], $appointment, true);
-            do_action('easy_ea_repeat_appointment_mail_notification', $appointment['id'],$appointments);
-            $this->mail->send_notification(array('id' => $appointment['id']));
+            $primary_app = !empty($updated_appointments) ? $updated_appointments[0] : $appointment;
+            do_action('easy_ea_new_app_from_customer', $primary_app['id'], $primary_app, true);
+            do_action('easy_ea_repeat_appointment_mail_notification', $primary_app['id'], $updated_appointments);
+            $this->mail->send_notification(array('id' => $primary_app['id']));
         }else {
             $check = $this->logic->can_update_reservation($appointment, $data);
             if (!$check['status']) {
@@ -2024,37 +2217,7 @@ class EAAjax
             $response = $this->models->replace($table, $appointment, true);
 
             $meta = $this->models->get_all_rows('ea_meta_fields');
-
-            foreach ($meta as $f) {
-                $fields = array();
-                $fields['app_id'] = $appointment['id'];
-                $fields['field_id'] = $f->id;
-
-                if (array_key_exists($f->slug, $data)) {
-                    // remove slashes and convert special chars
-                    $value = isset($data[$f->slug]) ? wp_unslash($data[$f->slug]) : '';
-                    if ($f->type === 'TEXTAREA') {
-                        $fields['value'] = sanitize_textarea_field($value);
-                    } else {
-                        $fields['value'] = sanitize_text_field($value);
-                    }
-                } else if (array_key_exists(str_replace('-', '_', $f->slug), $data)) {
-                    // FIX for issue with pay_pal field that have _ in data but real slug has -
-                    // remove slashes and convert special chars
-                    $key = str_replace('-', '_', $f->slug);
-                    $value = wp_unslash($data[$key]);
-
-                    if ($f->type === 'TEXTAREA') {
-                        $fields['value'] = sanitize_textarea_field($value);
-                    } else {
-                        $fields['value'] = sanitize_text_field($value);
-                    }
-                } else {
-                    $fields['value'] = '';
-                }
-
-                $response = $response && $this->models->replace('ea_fields', $fields, true, true);
-            }
+            $response = $this->save_appointment_meta_fields($appointment['id'], $data, $meta, $response);
 
             if ($response == false) {
                 $this->send_err_json_result('{"err":true}');
@@ -2072,9 +2235,297 @@ class EAAjax
             }
         }
 
+        $feedback_app = !empty($primary_app) ? $primary_app : $appointment;
+        $primary_app_id = isset($feedback_app['id']) ? (int) $feedback_app['id'] : 0;
+
         $response = new stdClass();
         $response->message = 'Ok';
+        $response->appointment_id = $primary_app_id;
+        $response->ask_feedback = false;
+
+        if ($primary_app_id > 0 && $this->options->get_option_value('feedback.enabled', '0') === '1') {
+            $cust_info = $this->extract_appointment_customer_info($primary_app_id, $data);
+            $user_id = is_user_logged_in() ? get_current_user_id() : 0;
+            if (!$this->has_user_submitted_feedback($user_id, $cust_info['email'])) {
+                $response->ask_feedback = true;
+                $response->feedback_email = $cust_info['email'];
+                $response->feedback_name  = $cust_info['name'];
+                $response->feedback_token = wp_hash('ea_feedback_' . $primary_app_id . '|' . $cust_info['email'] . '|' . $cust_info['name']);
+            }
+        }
+
         $this->send_ok_json_result($response);
+    }
+
+    /**
+     * Lazily ensure the wp_ea_feedback table exists on existing installs without re-activation.
+     */
+    private function ensure_feedback_table_exists()
+    {
+        if (get_option('ea_feedback_table_ready') === '1') {
+            return;
+        }
+
+        global $wpdb;
+        $charset_collate = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE {$wpdb->prefix}ea_feedback (
+            id int(11) NOT NULL AUTO_INCREMENT,
+            appointment_id int(11) DEFAULT NULL,
+            user_id int(11) DEFAULT NULL,
+            customer_email varchar(255) DEFAULT NULL,
+            customer_name varchar(255) DEFAULT NULL,
+            service_id int(11) DEFAULT NULL,
+            worker_id int(11) DEFAULT NULL,
+            location_id int(11) DEFAULT NULL,
+            rating tinyint(1) NOT NULL,
+            comment text DEFAULT NULL,
+            created datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            KEY feedback_user (user_id),
+            KEY feedback_email (customer_email),
+            KEY feedback_app (appointment_id)
+        ) {$charset_collate};";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta($sql);
+
+        update_option('ea_feedback_table_ready', '1');
+    }
+
+    /**
+     * Check whether this customer (by WP user_id or normalized email) has already submitted feedback.
+     *
+     * @param int    $user_id
+     * @param string $email
+     * @return bool
+     */
+    private function has_user_submitted_feedback($user_id, $email = '')
+    {
+        $this->ensure_feedback_table_exists();
+
+        global $wpdb;
+        $uid = (int) $user_id;
+        $norm_email = strtolower(trim((string) $email));
+
+        if ($uid > 0 && $norm_email !== '') {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $count = (int) $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT COUNT(*) FROM {$wpdb->prefix}ea_feedback WHERE user_id = %d OR LOWER(customer_email) = %s",
+                    $uid,
+                    $norm_email
+                )
+            );
+            return $count > 0;
+        }
+
+        if ($uid > 0) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $count = (int) $wpdb->get_var(
+                $wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ea_feedback WHERE user_id = %d", $uid)
+            );
+            return $count > 0;
+        }
+
+        if ($norm_email !== '') {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $count = (int) $wpdb->get_var(
+                $wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}ea_feedback WHERE LOWER(customer_email) = %s", $norm_email)
+            );
+            return $count > 0;
+        }
+
+        return false;
+    }
+
+    /**
+     * Extract normalized customer email and name for an appointment from request payload or DB fields.
+     *
+     * @param int   $app_id
+     * @param array $request_data
+     * @return array{email:string,name:string}
+     */
+    private function extract_appointment_customer_info($app_id, $request_data = array())
+    {
+        $email = '';
+        $name  = '';
+
+        foreach (array('email', 'e-mail', 'e_mail') as $ekey) {
+            if (!empty($request_data[$ekey])) {
+                $candidate = sanitize_email(wp_unslash($request_data[$ekey]));
+                if (is_email($candidate)) {
+                    $email = strtolower(trim($candidate));
+                    break;
+                }
+            }
+        }
+
+        foreach (array('name', 'customer_name', 'first_name') as $nkey) {
+            if (!empty($request_data[$nkey])) {
+                $name = sanitize_text_field(wp_unslash($request_data[$nkey]));
+                break;
+            }
+        }
+
+        if (($email === '' || $name === '') && $app_id > 0) {
+            $app_full = $this->models->get_appintment_by_id($app_id);
+            if (is_array($app_full)) {
+                if ($email === '') {
+                    foreach (array('email', 'e-mail', 'e_mail') as $ekey) {
+                        if (!empty($app_full[$ekey]) && is_email($app_full[$ekey])) {
+                            $email = strtolower(trim($app_full[$ekey]));
+                            break;
+                        }
+                    }
+                    // Also check custom EMAIL meta fields if standard slug wasn't matched
+                    if ($email === '') {
+                        $email_vals = $this->models->get_email_values_for_app_id($app_id);
+                        if (!empty($email_vals) && is_email($email_vals[0])) {
+                            $email = strtolower(trim($email_vals[0]));
+                        }
+                    }
+                }
+                if ($name === '') {
+                    foreach (array('name', 'customer_name', 'first_name') as $nkey) {
+                        if (!empty($app_full[$nkey])) {
+                            $name = sanitize_text_field($app_full[$nkey]);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        return array(
+            'email' => $email,
+            'name'  => $name,
+        );
+    }
+
+    /**
+     * Submit post-booking customer feedback (enforced once per user/email).
+     */
+    public function ajax_submit_feedback()
+    {
+        $this->validate_nonce();
+
+        if ($this->options->get_option_value('feedback.enabled', '0') !== '1') {
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Customer feedback is disabled', 'easy-appointments'))));
+        }
+
+        // phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended -- nonce already validated above
+        $app_id   = isset($_POST['appointment_id']) ? absint(wp_unslash($_POST['appointment_id'])) : (isset($_GET['appointment_id']) ? absint(wp_unslash($_GET['appointment_id'])) : 0);
+        $token    = isset($_POST['feedback_token']) ? sanitize_text_field(wp_unslash($_POST['feedback_token'])) : (isset($_GET['feedback_token']) ? sanitize_text_field(wp_unslash($_GET['feedback_token'])) : '');
+        $fb_email = isset($_POST['feedback_email']) ? strtolower(trim(sanitize_email(wp_unslash($_POST['feedback_email'])))) : (isset($_GET['feedback_email']) ? strtolower(trim(sanitize_email(wp_unslash($_GET['feedback_email'])))) : '');
+        $fb_name  = isset($_POST['feedback_name']) ? sanitize_text_field(wp_unslash($_POST['feedback_name'])) : (isset($_GET['feedback_name']) ? sanitize_text_field(wp_unslash($_GET['feedback_name'])) : '');
+        $rating   = isset($_POST['rating']) ? intval(wp_unslash($_POST['rating'])) : (isset($_GET['rating']) ? intval(wp_unslash($_GET['rating'])) : 0);
+        $comment  = isset($_POST['comment']) ? sanitize_textarea_field(wp_unslash($_POST['comment'])) : (isset($_GET['comment']) ? sanitize_textarea_field(wp_unslash($_GET['comment'])) : '');
+        // phpcs:enable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended
+
+        $expected_token = wp_hash('ea_feedback_' . $app_id . '|' . $fb_email . '|' . $fb_name);
+        if ($app_id <= 0 || empty($token) || !hash_equals($expected_token, $token)) {
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Invalid feedback token', 'easy-appointments'))));
+        }
+
+        if ($rating < 1 || $rating > 5) {
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Rating must be between 1 and 5', 'easy-appointments'))));
+        }
+
+        $appointment = $this->models->get_row('ea_appointments', $app_id, ARRAY_A);
+        if (empty($appointment) || in_array($appointment['status'], array('reservation', 'abandoned'), true)) {
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Appointment not eligible for feedback', 'easy-appointments'))));
+        }
+
+        $cust_info = $this->extract_appointment_customer_info($app_id, array('email' => $fb_email, 'name' => $fb_name));
+        $user_id   = is_user_logged_in() ? get_current_user_id() : (!empty($appointment['user']) ? (int) $appointment['user'] : 0);
+
+        if ($this->has_user_submitted_feedback($user_id, $cust_info['email'])) {
+            $resp = new stdClass();
+            $resp->saved = false;
+            $resp->already_submitted = true;
+            $this->send_ok_json_result($resp);
+        }
+
+        $this->ensure_feedback_table_exists();
+
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+        $inserted = $wpdb->insert(
+            $wpdb->prefix . 'ea_feedback',
+            array(
+                'appointment_id' => $app_id,
+                'user_id'        => $user_id > 0 ? $user_id : null,
+                'customer_email' => $cust_info['email'] !== '' ? $cust_info['email'] : null,
+                'customer_name'  => $cust_info['name'] !== '' ? $cust_info['name'] : null,
+                'service_id'     => !empty($appointment['service']) ? (int) $appointment['service'] : null,
+                'worker_id'      => !empty($appointment['worker']) ? (int) $appointment['worker'] : null,
+                'location_id'    => !empty($appointment['location']) ? (int) $appointment['location'] : null,
+                'rating'         => $rating,
+                'comment'        => $comment,
+                'created'        => current_time('mysql'),
+            ),
+            array('%d', '%d', '%s', '%s', '%d', '%d', '%d', '%d', '%s', '%s')
+        );
+
+        if ($inserted === false) {
+            $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Failed to save feedback', 'easy-appointments'))));
+        }
+
+        $resp = new stdClass();
+        $resp->saved = true;
+        $resp->id = (int) $wpdb->insert_id;
+        $this->send_ok_json_result($resp);
+    }
+
+    /**
+     * Delete one or more customer feedback entries from the admin page.
+     */
+    public function ajax_delete_feedback()
+    {
+        if (!is_user_logged_in()) {
+            wp_send_json_error(array('message' => esc_html__('Unauthorized', 'easy-appointments')), 401);
+        }
+
+        $this->validate_access_rights('settings', 'manage_options');
+        check_ajax_referer('ea_feedback_admin', 'nonce');
+
+        $ids = array();
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        if (isset($_POST['ids']) && is_array($_POST['ids'])) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            $ids = array_filter(array_map('absint', wp_unslash($_POST['ids'])));
+        } elseif (isset($_POST['id'])) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            $single_id = absint(wp_unslash($_POST['id']));
+            if ($single_id > 0) {
+                $ids[] = $single_id;
+            }
+        }
+
+        $ids = array_values(array_unique($ids));
+        if (empty($ids)) {
+            wp_send_json_error(array('message' => esc_html__('Invalid feedback ID', 'easy-appointments')), 400);
+        }
+
+        $this->ensure_feedback_table_exists();
+        global $wpdb;
+        $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.NotPrepared
+        $deleted = $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}ea_feedback WHERE id IN ({$placeholders})", ...$ids));
+        if ($deleted === false) {
+            wp_send_json_error(array('message' => esc_html__('Failed to delete feedback', 'easy-appointments')), 500);
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $stats = $wpdb->get_row("SELECT COUNT(*) AS total_count, COALESCE(AVG(rating), 0) AS avg_rating FROM {$wpdb->prefix}ea_feedback");
+
+        wp_send_json_success(array(
+            'deleted'     => true,
+            'total_count' => (int) ($stats ? $stats->total_count : 0),
+            'avg_rating'  => number_format((float) ($stats ? $stats->avg_rating : 0), 1),
+        ));
     }
 
     public function ajax_cancel_appointment()
@@ -2109,6 +2560,20 @@ class EAAjax
 
         if ($response == false) {
             $this->send_err_json_result('{"err":true}');
+        }
+
+        // Abandon any sibling multi-service reservations in the same group
+        if (!empty($appointment['recurrence_id']) && strpos($appointment['recurrence_id'], 'ms_') === 0) {
+            global $wpdb;
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $siblings = $wpdb->get_results(
+                $wpdb->prepare("SELECT * FROM {$wpdb->prefix}ea_appointments WHERE recurrence_id = %s AND id <> %d", $appointment['recurrence_id'], $appointment['id']),
+                ARRAY_A
+            );
+            foreach ($siblings as $sibling) {
+                $sibling['status'] = 'abandoned';
+                $this->models->replace($table, $sibling, true);
+            }
         }
 
         $response = new stdClass;
@@ -2281,11 +2746,16 @@ class EAAjax
             wp_send_json_error( array( 'message' => esc_html__( 'Unauthorized', 'easy-appointments' ) ), 401 );
         }
 
+        if ( ! isset( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce(
+            sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ),
+            'ea_ajax_check_nonce'
+        ) ) {
+            wp_send_json_error( array( 'message' => esc_html__( 'Security check failed.', 'easy-appointments' ) ), 403 );
+        }
+
         $this->validate_access_rights( 'appointments', 'manage_options' );
 
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         $app_id = isset( $_REQUEST['id'] ) ? intval( $_REQUEST['id'] ) : 0;
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         $new_status = isset( $_REQUEST['status'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['status'] ) ) : '';
 
         if ( $app_id <= 0 || empty( $new_status ) ) {
@@ -2376,9 +2846,9 @@ class EAAjax
 
         $time_format = $this->options->get_option_value('time_format', 'am-pm');
 
-        $date_ts        = strtotime($date);
+        $date_ts        = strtotime($date . ' UTC');
         $day_of_week    = gmdate('l', $date_ts);
-        $date_formatted = date_i18n('F j, Y (l)', $date_ts);
+        $date_formatted = date_i18n('F j, Y (l)', $date_ts, true);
 
         // Fetch services
         $services = $this->models->get_all_rows('ea_services', array(), $this->models->get_order_by_part('ea_services'));
@@ -2693,8 +3163,8 @@ class EAAjax
             $duration  = ($svc && !empty($svc->duration)) ? (int)$svc->duration : 30;
             $slot_step = ($svc && !empty($svc->slot_step)) ? (int)$svc->slot_step : $duration;
 
-            $start_sec = strtotime($conn->time_from);
-            $end_sec   = strtotime($conn->time_to);
+            $start_sec = $this->logic->parse_wall_time($conn->time_from);
+            $end_sec   = $this->logic->get_connection_upper_time($conn->time_to);
 
             $step_sec = $slot_step * 60;
             if ($step_sec <= 0) {
@@ -2721,8 +3191,8 @@ class EAAjax
         // If working slots are empty and no appointments exist, provide business hours (09:00 - 17:00)
         if (empty($working_slots) && empty($apps_by_time)) {
             $fallback_dur = (!empty($services) && !empty($services[0]->duration)) ? (int)$services[0]->duration : 30;
-            $cur = strtotime('09:00');
-            $end = strtotime('17:00');
+            $cur = $this->logic->parse_wall_time('09:00');
+            $end = $this->logic->parse_wall_time('17:00');
             while ($cur < $end) {
                 $t_key = gmdate('H:i', $cur);
                 $working_slots[$t_key] = array(
@@ -2797,7 +3267,7 @@ class EAAjax
                 $available_count++;
                 $w_info = isset($working_slots[$t]) ? $working_slots[$t] : array();
                 $dur = isset($w_info['duration']) ? $w_info['duration'] : 30;
-                $end_ts = strtotime($t) + ($dur * 60);
+                $end_ts = $this->logic->parse_wall_time($t) + ($dur * 60);
                 $end_t = gmdate('H:i', $end_ts);
 
                 $slots[] = array(
@@ -2877,7 +3347,10 @@ class EAAjax
         $service_row = $this->models->get_row('ea_services', $service_id);
         $duration    = ($service_row && !empty($service_row->duration)) ? (int)$service_row->duration : 30;
 
-        $end_time = gmdate('H:i', strtotime("{$time} + {$duration} minute"));
+        $end_time = $this->compute_appointment_end_time($date, $time, $duration);
+        if ($end_time === '') {
+            $end_time = gmdate('H:i', strtotime('2000-01-01 ' . $time . ' UTC') + ($duration * 60));
+        }
 
         $customer_name = $title;
         if (!empty($subtitle)) {
@@ -2893,7 +3366,7 @@ class EAAjax
             'phone'       => '',
             'date'        => $date,
             'start'       => $time . ':00',
-            'end'         => $end_time . ':00',
+            'end'         => (strlen($end_time) === 5) ? ($end_time . ':00') : $end_time,
             'end_date'    => $date,
             'description' => $notes,
             'status'      => 'pending',
@@ -2984,42 +3457,99 @@ class EAAjax
         $this->parse_single_model('ea_services');
     }
     /**
-     * Service model
+     * Persist service sequence order.
      */
     public function ajax_update_order()
     {
         $this->validate_admin_nonce();
-        $this->validate_access_rights( 'services', 'manage_options' );
+        $this->validate_access_rights('services', 'manage_options');
+
         $raw_data = file_get_contents('php://input');
-        $data = json_decode($raw_data, true);
-        if (isset($data['sequence_data']) && !empty($data['sequence_data'])) {
-            $this->update_multiple_service_sequences($data['sequence_data']);
-            die(json_encode(['status' => true]));
+        $data     = json_decode($raw_data, true);
+
+        if (!is_array($data) || empty($data['sequence_data']) || !is_array($data['sequence_data'])) {
+            wp_send_json(array('status' => false), 400);
         }
-        die(json_encode(['status' => false]));
 
+        $saved = $this->update_multiple_service_sequences($data['sequence_data']);
+        if (!$saved) {
+            wp_send_json(array('status' => false), 400);
+        }
 
+        wp_send_json(array('status' => true));
     }
 
-    public function update_multiple_service_sequences($data) {
+    /**
+     * Update sequence column for multiple services.
+     *
+     * @param array $data List of ['id' => int, 'sequence' => int] entries.
+     * @return bool True if at least one valid row was processed without DB error.
+     */
+    public function update_multiple_service_sequences($data)
+    {
+        if (!is_array($data) || empty($data)) {
+            return false;
+        }
+
         global $wpdb;
-        $table_name = $wpdb->prefix . 'ea_services';
+        $table_name      = $wpdb->prefix . 'ea_services';
+        $processed_count = 0;
+
         foreach ($data as $row) {
-            if (!isset($row['id']) || !isset($row['sequence'])) {
+            if (!is_array($row) || !isset($row['id']) || !isset($row['sequence'])) {
                 continue;
             }
-    
-            $id = $row['id'];
-            $sequence = $row['sequence'];
-            $update_data = array(
-                'sequence' => $sequence
-            );
-            $where = array(
-                'id' => $id
-            );
+
+            if (!is_numeric($row['id']) || !is_numeric($row['sequence'])) {
+                continue;
+            }
+
+            $id       = absint($row['id']);
+            $sequence = intval($row['sequence']);
+
+            if ($id <= 0 || $sequence < 0) {
+                continue;
+            }
+
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-            $updated = $wpdb->update($table_name, $update_data, $where);
+            $updated = $wpdb->update(
+                $table_name,
+                array('sequence' => $sequence),
+                array('id' => $id),
+                array('%d'),
+                array('%d')
+            );
+
+            if ($updated === false) {
+                return false;
+            }
+
+            $processed_count++;
         }
+
+        if ($processed_count > 0) {
+            // Ensure any unsequenced services (sequence <= 0) do not sort ahead of
+            // explicitly ordered rows when ordered by sequence ASC.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Querying custom services table.
+            $unsequenced_ids = $wpdb->get_col("SELECT id FROM {$table_name} WHERE sequence <= 0 ORDER BY id ASC");
+            if (!empty($unsequenced_ids)) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Querying custom services table.
+                $next_sequence = (int) $wpdb->get_var("SELECT COALESCE(MAX(sequence), 0) FROM {$table_name}") + 1;
+                foreach ($unsequenced_ids as $unsequenced_id) {
+                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+                    $wpdb->update(
+                        $table_name,
+                        array('sequence' => $next_sequence),
+                        array('id' => absint($unsequenced_id)),
+                        array('%d'),
+                        array('%d')
+                    );
+                    $next_sequence++;
+                }
+            }
+        }
+
+        return $processed_count > 0;
     }
     
 
@@ -3081,12 +3611,13 @@ class EAAjax
                 $sortDir = strtoupper($_POST['sortDir']) === 'ASC' ? 'ASC' : 'DESC';
             }
 
-            $allowed_columns = array('id', 'name', 'duration', 'slot_step', 'block_before', 'block_after', 'daily_limit', 'price', 'advance_booking_days', 'description');
-            if (!in_array($sortBy, $allowed_columns)) {
+            $allowed_columns = array('id', 'name', 'duration', 'slot_step', 'block_before', 'block_after', 'daily_limit', 'price', 'advance_booking_days', 'description', 'sequence');
+            if (!in_array($sortBy, $allowed_columns, true)) {
                 $sortBy = 'id';
             }
 
-            $query_sql = "SELECT * FROM $table " . ($search_sql ? $search_sql : '') . " ORDER BY $sortBy $sortDir LIMIT %d OFFSET %d";
+            $order_by_clause = ($sortBy === 'sequence') ? "sequence $sortDir, id ASC" : "$sortBy $sortDir";
+            $query_sql = "SELECT * FROM $table " . ($search_sql ? $search_sql : '') . " ORDER BY $order_by_clause LIMIT %d OFFSET %d";
             $query_params = array_merge($params, array($per_page, $offset));
 
             // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fetching paginated results from custom table.
@@ -3100,7 +3631,14 @@ class EAAjax
             );
         } else {
             $response = array();
-            $orderPart = $this->models->get_order_by_part('ea_services');
+            $sortByParam = isset($_REQUEST['sortBy']) ? sanitize_text_field(wp_unslash($_REQUEST['sortBy'])) : '';
+            if ($sortByParam === 'sequence') {
+                $rawSortDir = isset($_REQUEST['sortDir']) ? sanitize_text_field(wp_unslash($_REQUEST['sortDir'])) : 'ASC';
+                $sortDirParam = strtoupper($rawSortDir) === 'DESC' ? 'DESC' : 'ASC';
+                $orderPart = array('sequence' => $sortDirParam, 'id' => 'ASC');
+            } else {
+                $orderPart = $this->models->get_order_by_part('ea_services');
+            }
             if ($this->type === 'GET') {
                 $response = $this->models->get_all_rows('ea_services', array(), $orderPart);
             }
@@ -3307,7 +3845,15 @@ class EAAjax
     {
         $this->validate_admin_nonce();
         $response = false;
-        if ( is_plugin_active( 'easy-appointments-connect/main.php' ) ) {
+        if (
+            is_plugin_active( 'easy-appointments-connect/main.php' ) ||
+            is_plugin_active( 'ea-google-calendar/ea-google-calendar.php' ) ||
+            is_plugin_active( 'ea-outlook/ea-outlook.php' ) ||
+            defined( 'EAGC_VERSION' ) ||
+            defined( 'EAOL_VERSION' ) ||
+            class_exists( 'EAGC_Plugin' ) ||
+            class_exists( 'EAOL_Plugin' )
+        ) {
             $response = true;
         }
         header("Content-Type: application/json");
@@ -3532,6 +4078,7 @@ class EAAjax
         $option_name = 'easy_app_db_version';
 
         delete_option($option_name);
+        delete_option('ea_default_fields_seeded');
         die(esc_html__('Plugin data reset successfully.', 'easy-appointments'));
     }
 
@@ -3641,6 +4188,7 @@ class EAAjax
             'fullcalendar.event.show'       => '0',
             'fullcalendar.event.title_fields'       => '',
             'fullcalendar.event.template'   => '',
+            'fullcalendar.ui_style'         => 'default',
             'shortcode.compress'            => '1',
             'label.from_to'                 => '0',
             'user.access.appointments'      => '',
@@ -3649,8 +4197,11 @@ class EAAjax
             'user.access.locations'         => '',
             'user.access.connections'       => '',
             'user.access.reports'           => '',
+            'user.access.vacation'          => '',
             'max.appointments_by_user'      => '0',
             'is_multiple_booking_allowed'   => '0',
+            'services.allow_multiple'       => '0',
+            'feedback.enabled'              => '0',
             'webhook.endpoints'             => '[]',
         );
     }
@@ -3752,6 +4303,275 @@ class EAAjax
                 $table_name,
                 $row
             );
+        }
+    }
+
+    public function ajax_upload_custom_file()
+    {
+        $this->validate_nonce();
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- validated by validate_nonce()
+        $field_id = isset($_POST['field_id']) ? absint(wp_unslash($_POST['field_id'])) : 0;
+        if (empty($field_id)) {
+            wp_send_json_error(array('message' => esc_html__('Invalid file field.', 'easy-appointments')), 400);
+        }
+
+        $field = $this->models->get_row('ea_meta_fields', $field_id);
+        if (empty($field) || empty($field->type) || $field->type !== 'FILE' || (string) $field->visible === '0') {
+            wp_send_json_error(array('message' => esc_html__('File field not found or disabled.', 'easy-appointments')), 400);
+        }
+
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- validated by validate_nonce()
+        if (empty($_FILES['file']) || !is_array($_FILES['file']) || !isset($_FILES['file']['error'])) {
+            wp_send_json_error(array('message' => esc_html__('No file was uploaded.', 'easy-appointments')), 400);
+        }
+
+        $file = array(
+            'name'     => isset($_FILES['file']['name']) ? sanitize_file_name(wp_unslash($_FILES['file']['name'])) : '',
+            'type'     => isset($_FILES['file']['type']) ? sanitize_mime_type(wp_unslash($_FILES['file']['type'])) : '',
+            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- server-generated tmp path validated via is_uploaded_file()
+            'tmp_name' => isset($_FILES['file']['tmp_name']) ? $_FILES['file']['tmp_name'] : '',
+            'error'    => isset($_FILES['file']['error']) ? (int) $_FILES['file']['error'] : UPLOAD_ERR_NO_FILE,
+            'size'     => isset($_FILES['file']['size']) ? (int) $_FILES['file']['size'] : 0,
+        );
+        // phpcs:enable WordPress.Security.NonceVerification.Missing
+        $upload_error = (int) $file['error'];
+        if ($upload_error !== UPLOAD_ERR_OK) {
+            if ($upload_error === UPLOAD_ERR_INI_SIZE || $upload_error === UPLOAD_ERR_FORM_SIZE) {
+                wp_send_json_error(array('message' => esc_html__('File exceeds the maximum allowed upload size.', 'easy-appointments')), 400);
+            }
+            wp_send_json_error(array('message' => esc_html__('File upload failed. Please try again.', 'easy-appointments')), 400);
+        }
+
+        $allowed_mimes = $this->get_allowed_file_mimes($field->mixed);
+        if (empty($allowed_mimes)) {
+            wp_send_json_error(array('message' => esc_html__('File type is not allowed.', 'easy-appointments')), 400);
+        }
+
+        $max_mb = !empty($field->default_value) ? absint($field->default_value) : 5;
+        if ($max_mb < 1) {
+            $max_mb = 5;
+        }
+        $max_mb = min($max_mb, 50);
+        $max_bytes = min($max_mb * 1024 * 1024, wp_max_upload_size());
+        if (!isset($file['size']) || (int) $file['size'] <= 0 || (int) $file['size'] > $max_bytes) {
+            wp_send_json_error(
+                array(
+                    'message' => sprintf(
+                        /* translators: %d: max size in MB */
+                        esc_html__('File is too large. Maximum allowed size is %d MB.', 'easy-appointments'),
+                        $max_mb
+                    ),
+                ),
+                400
+            );
+        }
+
+        $original_name = isset($file['name']) ? sanitize_file_name(wp_unslash($file['name'])) : '';
+        if ($original_name === '' || empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+            wp_send_json_error(array('message' => esc_html__('Invalid uploaded file.', 'easy-appointments')), 400);
+        }
+
+        $checked = wp_check_filetype_and_ext($file['tmp_name'], $original_name, $allowed_mimes);
+        if (empty($checked['ext']) || empty($checked['type'])) {
+            wp_send_json_error(array('message' => esc_html__('File type is not allowed.', 'easy-appointments')), 400);
+        }
+
+        if (!function_exists('wp_handle_upload')) {
+            require_once ABSPATH . 'wp-admin/includes/file.php';
+        }
+
+        $file['name'] = $original_name;
+
+        $upload_dir_filter = array($this, 'filter_ea_upload_dir');
+        add_filter('upload_dir', $upload_dir_filter);
+        try {
+            $upload_dir = wp_upload_dir();
+            if (!empty($upload_dir['basedir'])) {
+                $this->ensure_upload_dir_security(trailingslashit($upload_dir['basedir']) . 'easy-appointments');
+            }
+
+            $uploaded = wp_handle_upload(
+                $file,
+                array(
+                    'test_form' => false,
+                    'mimes'     => $allowed_mimes,
+                )
+            );
+        } finally {
+            remove_filter('upload_dir', $upload_dir_filter);
+        }
+
+        if (isset($uploaded['error'])) {
+            wp_send_json_error(array('message' => esc_html($uploaded['error'])), 400);
+        }
+
+        wp_send_json_success(
+            array(
+                'url'  => esc_url_raw($uploaded['url']),
+                'name' => basename($uploaded['file']),
+                'size' => (int) $file['size'],
+            )
+        );
+    }
+
+    /**
+     * Redirect WordPress uploads for Easy Appointments custom fields into a dedicated folder.
+     *
+     * @param array $uploads Upload directory data.
+     * @return array
+     */
+    public function filter_ea_upload_dir($uploads)
+    {
+        $subdir = isset($uploads['subdir']) ? $uploads['subdir'] : '';
+        $uploads['subdir'] = '/easy-appointments' . $subdir;
+        $uploads['path']   = $uploads['basedir'] . $uploads['subdir'];
+        $uploads['url']    = $uploads['baseurl'] . $uploads['subdir'];
+        return $uploads;
+    }
+
+    /**
+     * Save sanitized custom field values for an appointment.
+     *
+     * @param int   $app_id
+     * @param array $data
+     * @param array $meta
+     * @param bool  $response
+     * @return bool
+     */
+    protected function save_appointment_meta_fields($app_id, $data, $meta, $response)
+    {
+        foreach ($meta as $f) {
+            $fields = array(
+                'app_id'   => $app_id,
+                'field_id' => $f->id,
+                'value'    => '',
+            );
+
+            $raw = null;
+            if (array_key_exists($f->slug, $data)) {
+                $raw = isset($data[$f->slug]) ? wp_unslash($data[$f->slug]) : '';
+            } else {
+                $alt_key = str_replace('-', '_', $f->slug);
+                if (array_key_exists($alt_key, $data)) {
+                    $raw = isset($data[$alt_key]) ? wp_unslash($data[$alt_key]) : '';
+                }
+            }
+
+            if ($raw !== null) {
+                $fields['value'] = $this->sanitize_meta_field_value($f, $raw);
+            }
+
+            $response = $response && $this->models->replace('ea_fields', $fields, true, true);
+        }
+
+        return $response;
+    }
+
+    /**
+     * Sanitize an incoming custom field value according to field type.
+     *
+     * @param object $field
+     * @param mixed  $value
+     * @return string
+     */
+    protected function sanitize_meta_field_value($field, $value)
+    {
+        if ($field->type === 'TEXTAREA') {
+            return sanitize_textarea_field($value);
+        }
+
+        if ($field->type === 'FILE') {
+            $url = esc_url_raw(trim((string) $value));
+            if ($url === '') {
+                return '';
+            }
+            $upload_dir = wp_upload_dir();
+            $allowed_prefix = trailingslashit($upload_dir['baseurl']) . 'easy-appointments/';
+            if (strpos($url, $allowed_prefix) !== 0) {
+                return '';
+            }
+            return $url;
+        }
+
+        return sanitize_text_field($value);
+    }
+
+    /**
+     * Return safe allowed MIME types for a FILE custom field configuration.
+     *
+     * @param string $configured_extensions Comma-separated extension string from field->mixed.
+     * @return array
+     */
+    protected function get_allowed_file_mimes($configured_extensions = '')
+    {
+        $safe_mimes = array(
+            'pdf'  => 'application/pdf',
+            'jpg'  => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'png'  => 'image/png',
+            'gif'  => 'image/gif',
+            'webp' => 'image/webp',
+            'doc'  => 'application/msword',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'xls'  => 'application/vnd.ms-excel',
+            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'csv'  => 'text/csv',
+            'txt'  => 'text/plain',
+            'rtf'  => 'application/rtf',
+            'odt'  => 'application/vnd.oasis.opendocument.text',
+            'ods'  => 'application/vnd.oasis.opendocument.spreadsheet',
+            'zip'  => 'application/zip',
+        );
+
+        $raw = trim((string) $configured_extensions);
+        $extensions = $raw === ''
+            ? array('pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx')
+            : array_filter(array_map(function ($ext) {
+                return ltrim(strtolower(trim($ext)), '.');
+            }, explode(',', $raw)));
+
+        $result = array();
+        foreach ($extensions as $ext) {
+            if (isset($safe_mimes[$ext])) {
+                $result[$ext] = $safe_mimes[$ext];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Create directory protection files inside the Easy Appointments upload folder.
+     *
+     * @param string $base_dir
+     */
+    protected function ensure_upload_dir_security($base_dir)
+    {
+        if (empty($base_dir)) {
+            return;
+        }
+        if (!file_exists($base_dir)) {
+            wp_mkdir_p($base_dir);
+        }
+        $index_file = trailingslashit($base_dir) . 'index.php';
+        if (!file_exists($index_file)) {
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+            @file_put_contents($index_file, "<?php\n// Silence is golden.\n");
+        }
+        $htaccess_file = trailingslashit($base_dir) . '.htaccess';
+        if (!file_exists($htaccess_file)) {
+            $rules = "<FilesMatch \"\\.(?i:php|phtml|phar|php[0-9])$\">\n"
+                . "    <IfModule mod_authz_core.c>\n"
+                . "        Require all denied\n"
+                . "    </IfModule>\n"
+                . "    <IfModule !mod_authz_core.c>\n"
+                . "        Order allow,deny\n"
+                . "        Deny from all\n"
+                . "    </IfModule>\n"
+                . "</FilesMatch>\n";
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+            @file_put_contents($htaccess_file, $rules);
         }
     }
 
@@ -3942,6 +4762,34 @@ class EAAjax
                 break;
             case 'UPDATE':
             case 'NEW':
+                if ($table === 'ea_connections' && class_exists('EA_UI_Switcher') && EA_UI_Switcher::is_new_ui()) {
+                    if (!empty($data['time_from']) && !empty($data['time_to']) && !empty($data['service'])) {
+                        $service = $this->models->get_row('ea_services', absint($data['service']));
+                        if ($service && isset($service->duration)) {
+                            $service_duration = intval($service->duration);
+                            $start_ts = strtotime('1970-01-01 ' . trim($data['time_from']));
+                            $end_ts   = strtotime('1970-01-01 ' . trim($data['time_to']));
+                            if ($start_ts !== false && $end_ts !== false) {
+                                $conn_duration = ($end_ts - $start_ts) / 60;
+                                if ($conn_duration < $service_duration) {
+                                    /* translators: 1: Connection duration in minutes, 2: Service duration in minutes */
+                                    $conn_err_msg = sprintf( esc_html__( 'Connection duration (%1$d minutes) must be greater than or equal to the selected service duration (%2$d minutes).', 'easy-appointments' ), $conn_duration, $service_duration );
+                                    $this->send_err_json_result(json_encode(array(
+                                        'err'     => true,
+                                        'message' => $conn_err_msg,
+                                    )));
+                                }
+                            }
+                        }
+                    }
+                }
+                if ($table === 'ea_services' && $this->type === 'NEW' && !isset($data['sequence'])) {
+                    global $wpdb;
+                    $services_table = $wpdb->prefix . 'ea_services';
+                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Reading max sequence from custom services table.
+                    $max_sequence     = (int) $wpdb->get_var("SELECT COALESCE(MAX(sequence), 0) FROM {$services_table}");
+                    $data['sequence'] = $max_sequence + 1;
+                }
                 $response = $this->models->replace($table, $data, true);
                 if ($table === 'ea_staff' && !empty($response->id)) {
                     if ($this->type === 'UPDATE') {
@@ -3952,15 +4800,9 @@ class EAAjax
                 }
                 break;
             case 'DELETE':
-                // phpcs:ignore WordPress.Security.NonceVerification.Recommended
                 if ( empty( $data['id'] ) ) {
-                    if ( isset( $_REQUEST['id'] ) ) {
-                        $data['id'] = absint( wp_unslash( $_REQUEST['id'] ) );
-                    } elseif ( isset( $_GET['id'] ) ) {
-                        $data['id'] = absint( wp_unslash( $_GET['id'] ) );
-                    } elseif ( isset( $_POST['id'] ) ) {
-                        $data['id'] = absint( wp_unslash( $_POST['id'] ) );
-                    }
+                    // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing
+                    $data['id'] = isset( $_REQUEST['id'] ) ? absint( wp_unslash( $_REQUEST['id'] ) ) : 0;
                 }
                 $response = $this->models->delete($table, $data, true);
                 break;
@@ -4001,28 +4843,82 @@ class EAAjax
             }
         }
 
-        // set end data
-        $service = $this->models->get_row('ea_services', $app_data['service']);
-        $end_time = strtotime("{$data['start']} + {$service->duration} minute");
-        $app_data['end'] = gmdate('H:i', $end_time);
-
         $is_exempt = (isset($app_data['status']) && in_array($app_data['status'], array('canceled', 'abandoned'), true));
 
+        $old_appointment = null;
         $is_existing_past_appointment = false;
-        if ($this->type === 'UPDATE' && !empty($app_data['id'])) {
-            $old_appointment = $this->models->get_row($table, $app_data['id'], ARRAY_A);
-            if ($old_appointment) {
-                // If date and start time did not change, editing existing past appointment is allowed
-                if (isset($app_data['date']) && isset($app_data['start']) && $old_appointment['date'] === $app_data['date'] && $old_appointment['start'] === $app_data['start']) {
-                    $is_existing_past_appointment = true;
-                }
+        if ($this->type === 'UPDATE') {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce verified by caller (ajax_appointment).
+            $update_id = !empty($app_data['id']) ? (int) $app_data['id'] : (isset($_REQUEST['id']) ? (int) $_REQUEST['id'] : 0);
+            if ($update_id > 0) {
+                $app_data['id'] = $update_id;
+                $old_appointment = $this->models->get_row($table, $update_id, ARRAY_A);
+            }
 
-                // If status is being changed to abandoned or canceled, always preserve original date/time
-                if ($is_exempt) {
-                    $app_data['date']     = $old_appointment['date'];
-                    $app_data['end_date'] = $old_appointment['end_date'];
-                    $app_data['start']    = $old_appointment['start'];
-                    $app_data['end']      = $old_appointment['end'];
+            if (!$old_appointment) {
+                $this->send_err_json_result(
+                    wp_json_encode(array(
+                        'err'     => true,
+                        'message' => __('Appointment not found.', 'easy-appointments'),
+                    ))
+                );
+            }
+
+            // Preserve existing relational/scheduling values if client omitted them or sent null/empty (e.g. expired connection).
+            foreach (array('location', 'service', 'worker', 'date', 'end_date', 'start') as $preserve_key) {
+                if (!isset($app_data[$preserve_key]) || $app_data[$preserve_key] === '' || $app_data[$preserve_key] === null) {
+                    $app_data[$preserve_key] = $old_appointment[$preserve_key];
+                }
+            }
+
+            // If date and start time did not change, editing existing past appointment is allowed
+            if (
+                isset($app_data['date'], $app_data['start']) &&
+                $old_appointment['date'] === $app_data['date'] &&
+                substr((string) $old_appointment['start'], 0, 5) === substr((string) $app_data['start'], 0, 5)
+            ) {
+                $is_existing_past_appointment = true;
+            }
+
+            // If status is being changed to abandoned or canceled, always preserve original date/time
+            if ($is_exempt) {
+                $app_data['date']     = $old_appointment['date'];
+                $app_data['end_date'] = $old_appointment['end_date'];
+                $app_data['start']    = $old_appointment['start'];
+                $app_data['end']      = $old_appointment['end'];
+            }
+        }
+
+        if (in_array($this->type, array('NEW', 'UPDATE'), true)) {
+            if (empty($app_data['location']) || empty($app_data['service']) || empty($app_data['worker'])) {
+                $this->send_err_json_result(
+                    wp_json_encode(array(
+                        'err'     => true,
+                        'message' => __('Location, service, and worker are required.', 'easy-appointments'),
+                    ))
+                );
+            }
+
+            if (
+                $this->type === 'UPDATE' &&
+                $old_appointment &&
+                (
+                    $is_exempt ||
+                    (
+                        (string) $app_data['service'] === (string) $old_appointment['service'] &&
+                        substr((string) $app_data['start'], 0, 5) === substr((string) $old_appointment['start'], 0, 5)
+                    )
+                )
+            ) {
+                $app_data['end'] = $old_appointment['end'];
+            } else {
+                $service = $this->models->get_row('ea_services', (int) $app_data['service']);
+                if ($service && isset($service->duration) && !empty($app_data['start'])) {
+                    $ref_date = !empty($app_data['date']) ? $app_data['date'] : '1970-01-01';
+                    $computed_end = $this->compute_appointment_end_time($ref_date, $app_data['start'], $service->duration);
+                    if ($computed_end !== '') {
+                        $app_data['end'] = $computed_end;
+                    }
                 }
             }
         }
@@ -4070,17 +4966,26 @@ class EAAjax
                 $response = $this->models->get_row($table, $id);
                 break;
             case 'UPDATE':
-                $old_appointment = $this->models->get_row($table, $app_data['id'], ARRAY_A);
                 $old_status = isset($old_appointment['status']) ? $old_appointment['status'] : '';
                 $new_status = isset($app_data['status']) ? $app_data['status'] : '';
 
                 $response = $this->models->replace($table, $app_data, true);
+                if ($response === false) {
+                    $this->send_err_json_result(
+                        wp_json_encode(array(
+                            'err'     => true,
+                            'message' => __('Failed to update appointment.', 'easy-appointments'),
+                        ))
+                    );
+                }
 
-                $this->models->delete($fields, array('app_id' => $app_data['id']), true);
+                if (!empty($meta_data)) {
+                    $this->models->delete($fields, array('app_id' => $app_data['id']), true);
 
-                foreach ($meta_data as $value) {
-                    $value['app_id'] = $app_data['id'];
-                    $this->models->replace($fields, $value, true, true);
+                    foreach ($meta_data as $value) {
+                        $value['app_id'] = $app_data['id'];
+                        $this->models->replace($fields, $value, true, true);
+                    }
                 }
 
                 // edit app
@@ -4096,12 +5001,21 @@ class EAAjax
 
                 $updated_appointment = $this->models->get_row($table, $app_data['id']);
                 if ($updated_appointment) {
+                    $app_meta_rows = $this->models->get_fields_for_apps(array((int) $app_data['id']));
+                    if (is_array($app_meta_rows)) {
+                        foreach ($app_meta_rows as $f) {
+                            $updated_appointment->{$f->slug} = $f->value;
+                        }
+                    }
                     $response = $updated_appointment;
                 }
 
                 break;
             case 'NEW':
                 $response = $this->models->replace($table, $app_data, true);
+                if ($response === false) {
+                    break;
+                }
                 foreach ($meta_data as $value) {
                     $value['app_id'] = $response->id;
                     $this->models->replace($fields, $value, true, true);
@@ -4336,12 +5250,22 @@ class EAAjax
         $dbmodels = new EADBModels($wpdb, new EATableColumns(), new EAOptions($wpdb));
         $appointment = $dbmodels->get_appintment_by_id($id);
 
-        $name    = $appointment['name'];
-        $email   = $appointment['email'];
-        $mobile  = $appointment['phone'];
+        if (empty($appointment)) {
+            return;
+        }
 
-        $user_id = get_current_user_id();
-        $user_id = $user_id > 0 ? $user_id : null;
+        $name    = isset($appointment['name']) ? $appointment['name'] : '';
+        $email   = isset($appointment['email']) ? $appointment['email'] : '';
+        $mobile  = isset($appointment['phone']) ? $appointment['phone'] : '';
+
+        $current_user_id = get_current_user_id();
+        $current_user = $current_user_id > 0 ? wp_get_current_user() : null;
+        $current_user_email = ($current_user && !empty($current_user->user_email)) ? strtolower(trim($current_user->user_email)) : '';
+        $booking_email = strtolower(trim($email));
+
+        // Only associate user_id if the current logged-in user's email matches the booking email
+        $is_owner = ($current_user_id > 0 && !empty($current_user_email) && !empty($booking_email) && $current_user_email === $booking_email);
+        $user_id_to_store = $is_owner ? $current_user_id : null;
 
         // Check if customer exists
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -4351,13 +5275,13 @@ class EAAjax
         ));
 
         if (!$existing_customer) {
-            // Insert new customer
+            // Insert new customer - only set user_id if current user owns this email
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
             $inserted = $wpdb->insert("{$wpdb->prefix}ea_customers", [
                 'name'    => $name,
                 'email'   => $email,
                 'mobile'  => $mobile,
-                'user_id' => $user_id,
+                'user_id' => $user_id_to_store,
             ]);
 
             if ($inserted) {
@@ -4373,22 +5297,24 @@ class EAAjax
             }
 
         } else {
-            // Append user_id if not already included
-            $existing_user_ids = array_filter(array_map('trim', explode(',', $existing_customer->user_id)));
-            if (!in_array($user_id, $existing_user_ids)) {
-                $existing_user_ids[] = $user_id;
-                $new_user_id_string = implode(',', array_unique($existing_user_ids));
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-                $wpdb->update(
-                    "{$wpdb->prefix}ea_customers",
-                    ['user_id' => $new_user_id_string],
-                    ['id' => $existing_customer->id],
-                    ['%s'],
-                    ['%d']
-                );
+            // Append user_id ONLY if the logged-in user actually owns this email
+            if ($is_owner) {
+                $existing_user_ids = array_filter(array_map('trim', explode(',', (string)$existing_customer->user_id)));
+                if (!in_array((string)$current_user_id, $existing_user_ids, true)) {
+                    $existing_user_ids[] = (string)$current_user_id;
+                    $new_user_id_string = implode(',', array_unique($existing_user_ids));
+                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+                    $wpdb->update(
+                        "{$wpdb->prefix}ea_customers",
+                        ['user_id' => $new_user_id_string],
+                        ['id' => $existing_customer->id],
+                        ['%s'],
+                        ['%d']
+                    );
+                }
             }
 
-            // Optional: Also update appointment with existing customer ID
+            // Also update appointment with existing customer ID
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             $wpdb->update(
                 "{$wpdb->prefix}ea_appointments",
@@ -4631,37 +5557,94 @@ class EAAjax
         ]);
     }
 
+    /**
+     * Check if the current user is authorized to search/read all customer records
+     * via the front-end customer search.
+     *
+     * @return bool
+     */
+    protected function is_customer_search_authorized_staff() {
+        if ( current_user_can( 'manage_options' ) ) {
+            return true;
+        }
+
+        $settings = $this->options->get_options();
+        if ( empty( $settings['show.customer_search_front'] ) ) {
+            return false;
+        }
+
+        if ( empty( $settings['customer_search_roles'] ) ) {
+            return false;
+        }
+
+        $allowed_roles = json_decode( $settings['customer_search_roles'], true );
+        if ( ! is_array( $allowed_roles ) || empty( $allowed_roles ) ) {
+            return false;
+        }
+
+        // Never allow subscriber role to search all customers
+        $allowed_roles = array_diff( $allowed_roles, [ 'subscriber' ] );
+        if ( empty( $allowed_roles ) ) {
+            return false;
+        }
+
+        $current_user = wp_get_current_user();
+        if ( ! $current_user || empty( $current_user->roles ) ) {
+            return false;
+        }
+
+        foreach ( (array) $current_user->roles as $role ) {
+            if ( in_array( $role, $allowed_roles, true ) ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function ajax_search_customers () {
         $settings = $this->options->get_options();
 
-        // Require login — unauthenticated users have no customer records to search
+        // Require login — unauthenticated users cannot search customer records
         if ( ! is_user_logged_in() ) {
             wp_send_json( [] );
             return;
         }
 
-        // Nonce verification
-        check_ajax_referer( 'ea-bootstrap-form', 'check' );
+        // Customer search front must be enabled, or caller must have manage_options
+        if ( empty( $settings['show.customer_search_front'] ) && ! current_user_can( 'manage_options' ) ) {
+            wp_send_json( [] );
+            return;
+        }
+
+        // Nonce verification supporting both 'nonce' and 'check' parameters
+        $nonce = isset( $_REQUEST['nonce'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['nonce'] ) ) : ( isset( $_REQUEST['check'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['check'] ) ) : '' );
+        if ( ! wp_verify_nonce( $nonce, 'ea-bootstrap-form' ) ) {
+            wp_send_json( [], 403 );
+            return;
+        }
 
         global $wpdb;
+        $current_user = wp_get_current_user();
         $current_user_id = get_current_user_id();
+        $current_user_email = ( $current_user && ! empty( $current_user->user_email ) ) ? strtolower( trim( $current_user->user_email ) ) : '';
         $q = isset( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
 
         $like_clause = '%' . $wpdb->esc_like( $q ) . '%';
 
-        if ( current_user_can( 'manage_options' ) ) {
-            // Admins can search all customers
+        if ( $this->is_customer_search_authorized_staff() ) {
+            // Admins or explicitly authorized staff roles can search all customers
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             $results = $wpdb->get_results( $wpdb->prepare(
                 "SELECT id, name, email FROM {$wpdb->prefix}ea_customers WHERE (name LIKE %s OR email LIKE %s) LIMIT 20",
                 $like_clause, $like_clause
             ) );
-        } elseif ( ! empty( $settings['show.customer_search_front'] ) ) {
-            // Non-admin logged-in users: only their own records, even with front search enabled
+        } elseif ( ! empty( $settings['show.customer_search_front'] ) && $current_user_id > 0 && ! empty( $current_user_email ) ) {
+            // Non-staff logged-in users: strictly limited to customer rows matching BOTH their user_id and verified email
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             $results = $wpdb->get_results( $wpdb->prepare(
-                "SELECT id, name, email FROM {$wpdb->prefix}ea_customers WHERE FIND_IN_SET(%d, user_id) AND (name LIKE %s OR email LIKE %s) LIMIT 20",
-                $current_user_id, $like_clause, $like_clause
+                "SELECT id, name, email FROM {$wpdb->prefix}ea_customers WHERE FIND_IN_SET(%d, user_id) AND LOWER(email) = %s AND (name LIKE %s OR email LIKE %s) LIMIT 20",
+                $current_user_id, $current_user_email, $like_clause, $like_clause
             ) );
         } else {
             $results = [];
@@ -4679,10 +5662,19 @@ class EAAjax
             return;
         }
 
+        // Customer search front must be enabled, or caller must have manage_options
+        if ( empty( $settings['show.customer_search_front'] ) && ! current_user_can( 'manage_options' ) ) {
+            wp_send_json( [], 403 );
+            return;
+        }
+
         $this->validate_nonce();
 
         global $wpdb;
         $current_user_id = get_current_user_id();
+        $current_user = wp_get_current_user();
+        $current_user_email = ( $current_user && ! empty( $current_user->user_email ) ) ? strtolower( trim( $current_user->user_email ) ) : '';
+
         $id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $cust = $wpdb->get_row( $wpdb->prepare(
@@ -4694,15 +5686,25 @@ class EAAjax
             return;
         }
 
-        // Admins can view any customer record
-        if ( current_user_can( 'manage_options' ) ) {
+        // Admins or explicitly authorized staff roles can view any customer record
+        if ( $this->is_customer_search_authorized_staff() ) {
             wp_send_json( $cust );
             return;
         }
 
-        // All other users: enforce ownership check — show.customer_search_front does NOT bypass this
+        // Non-staff users: strictly enforce ownership check:
+        // 1. Caller user_id must be present in user_id column
+        // 2. Caller user_email MUST match customer email
         $allowed_user_ids = array_filter( array_map( 'trim', explode( ',', (string) ( $cust['user_id'] ?? '' ) ) ) );
-        if ( $current_user_id <= 0 || ! in_array( (string) $current_user_id, $allowed_user_ids, true ) ) {
+        $cust_email = strtolower( trim( (string) ( $cust['email'] ?? '' ) ) );
+
+        if (
+            $current_user_id <= 0 ||
+            empty( $current_user_email ) ||
+            empty( $cust_email ) ||
+            $current_user_email !== $cust_email ||
+            ! in_array( (string) $current_user_id, $allowed_user_ids, true )
+        ) {
             wp_send_json( [], 403 );
             return;
         }
@@ -4786,6 +5788,36 @@ class EAAjax
         }
 
         wp_send_json_success();
+    }
+
+    /**
+     * Compute appointment end time from date, start time, and duration.
+     *
+     * If a booking ends right at midnight (00:00 of the next day), clamp it to
+     * 23:59:59 on the same date so same-day overlap checks, daily limits, and
+     * external calendar syncs remain consistent.
+     *
+     * @param string $date
+     * @param string $start
+     * @param int    $duration_minutes
+     * @return string
+     */
+    private function compute_appointment_end_time($date, $start, $duration_minutes)
+    {
+        $base_date = !empty($date) ? $date : '1970-01-01';
+        $start_ts  = strtotime($base_date . ' ' . $start . ' UTC');
+        $midnight  = strtotime($base_date . ' 00:00:00 UTC');
+
+        if ($start_ts === false || $midnight === false) {
+            return '';
+        }
+
+        $end_ts = $start_ts + ((int) $duration_minutes * 60);
+        if ($end_ts === ($midnight + 86400)) {
+            return '23:59:59';
+        }
+
+        return gmdate('H:i', $end_ts);
     }
 
 }

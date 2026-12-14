@@ -112,7 +112,46 @@ defined( 'ABSPATH' ) || exit;
                         <div class="field-wrap">
                             <input class="field" id="is-multiple-booking-allowed" data-key="is_multiple_booking_allowed"
                                    name="is_multiple_booking_allowed" type="checkbox" <% if
-                            (_.findWhere(settings, {ea_key:'is_multiple_booking_allowed'}).ea_value == "1") {
+                            (_.findWhere(settings, {ea_key:'is_multiple_booking_allowed'}) && _.findWhere(settings, {ea_key:'is_multiple_booking_allowed'}).ea_value == "1") {
+                            %>checked<% } %>>
+                        </div>
+                    </div>
+                    <div class="form-item">
+                        <div class="label-with-tooltip">
+                            <label for="services-allow-multiple"><?php esc_html_e('Allow Multiple Services', 'easy-appointments'); ?></label>
+                            <span class="tooltip tooltip-right"
+                                  data-tooltip="<?php esc_attr_e('Allow customers to select and book multiple services consecutively in a single booking. Separate appointments will be created for each selected service.', 'easy-appointments'); ?>"></span>
+                        </div>
+                        <div class="field-wrap">
+                            <input class="field" id="services-allow-multiple" data-key="services.allow_multiple"
+                                   name="services.allow_multiple" type="checkbox" <% if
+                            (_.findWhere(settings, {ea_key:'services.allow_multiple'}) && _.findWhere(settings, {ea_key:'services.allow_multiple'}).ea_value == "1") {
+                            %>checked<% } %>>
+                        </div>
+                    </div>
+                    <div class="form-item">
+                        <div class="label-with-tooltip">
+                            <label for="feedback-enabled"><?php esc_html_e('Customer Feedback After Booking', 'easy-appointments'); ?></label>
+                            <span class="tooltip tooltip-right"
+                                  data-tooltip="<?php esc_attr_e('When enabled, customers will be asked once per user for a rating and feedback immediately after completing a booking.', 'easy-appointments'); ?>"></span>
+                        </div>
+                        <div class="field-wrap">
+                            <input class="field" id="feedback-enabled" data-key="feedback.enabled"
+                                   name="feedback.enabled" type="checkbox" <% if
+                            (_.findWhere(settings, {ea_key:'feedback.enabled'}) && _.findWhere(settings, {ea_key:'feedback.enabled'}).ea_value == "1") {
+                            %>checked<% } %>>
+                        </div>
+                    </div>
+                    <div class="form-item">
+                        <div class="label-with-tooltip">
+                            <label for="services-order-by-sequence"><?php esc_html_e('Order services by sequence', 'easy-appointments'); ?></label>
+                            <span class="tooltip tooltip-right"
+                                  data-tooltip="<?php esc_attr_e('When enabled, services in the frontend booking form will be displayed ordered by their custom sequence.', 'easy-appointments'); ?>"></span>
+                        </div>
+                        <div class="field-wrap">
+                            <input class="field" id="services-order-by-sequence" data-key="services.order_by_sequence"
+                                   name="services.order_by_sequence" type="checkbox" <% if
+                            (_.findWhere(settings, {ea_key:'services.order_by_sequence'}) && _.findWhere(settings, {ea_key:'services.order_by_sequence'}).ea_value == "1") {
                             %>checked<% } %>>
                         </div>
                     </div>
@@ -334,6 +373,16 @@ defined( 'ABSPATH' ) || exit;
                     </div>
                     <div class="form-item">
                         <div class="label-with-tooltip">
+                            <label for="user.access.appointments"><?php esc_html_e('Appointments Page', 'easy-appointments'); ?></label>
+                            <span class="tooltip tooltip-right"
+                                  data-tooltip="<?php esc_html_e('Default capability: manage_options.', 'easy-appointments'); ?>"></span>
+                        </div>
+                        <input class="field" data-key="user.access.appointments"
+                            name="user.access.appointments" type="text"
+                            value="<%- _.findWhere(settings, {ea_key:'user.access.appointments'}).ea_value %>">
+                    </div>
+                    <div class="form-item">
+                        <div class="label-with-tooltip">
                             <label for="user.access.locations"><?php esc_html_e('Locations Page', 'easy-appointments'); ?></label>
                             <span class="tooltip tooltip-right"
                                   data-tooltip="<?php esc_html_e('Default capability: manage_options.', 'easy-appointments'); ?>"></span>
@@ -383,6 +432,16 @@ defined( 'ABSPATH' ) || exit;
                                value="<%- _.findWhere(settings, {ea_key:'user.access.reports'}).ea_value %>">
                     </div>
                     <div class="form-item">
+                        <div class="label-with-tooltip">
+                            <label for="user.access.vacation"><?php esc_html_e('Vacation Page', 'easy-appointments'); ?></label>
+                            <span class="tooltip tooltip-right"
+                                  data-tooltip="<?php esc_html_e('Default capability: manage_options.', 'easy-appointments'); ?>"></span>
+                        </div>
+                        <input class="field" data-key="user.access.vacation"
+                               name="user.access.vacation" type="text"
+                               value="<%- _.findWhere(settings, {ea_key:'user.access.vacation'}).ea_value %>">
+                    </div>
+                    <div class="form-item">
                         <div class="form-wrap">
                             <?php esc_html_e('Current logged in user have:', 'easy-appointments'); ?> <small>x<?php
                                                                                                                 $easy_ea_data = get_userdata(get_current_user_id());
@@ -419,6 +478,8 @@ defined( 'ABSPATH' ) || exit;
                                         <a class="mail-tab"
                                            data-textarea="#mail-confirmed"><?php esc_html_e('Confirmed', 'easy-appointments'); ?></a>
                                         <a class="mail-tab"
+                                           data-textarea="#mail-abandoned"><?php esc_html_e('Abandoned', 'easy-appointments'); ?></a>
+                                        <a class="mail-tab"
                                            data-textarea="#mail-admin-all"><?php esc_html_e('Admin', 'easy-appointments'); ?></a>
                                     </p>
                                     <div id="admin-subtabs-row" style="display:none; margin:10px 0 15px 0;">
@@ -442,6 +503,11 @@ defined( 'ABSPATH' ) || exit;
                                             <a href="#" class="nav-tab admin-sub-tab"
                                             data-textarea="#mail-admin-canceled">
                                                 <?php esc_html_e('Cancelled', 'easy-appointments'); ?>
+                                            </a>
+
+                                            <a href="#" class="nav-tab admin-sub-tab"
+                                            data-textarea="#mail-admin-abandoned">
+                                                <?php esc_html_e('Abandoned', 'easy-appointments'); ?>
                                             </a>
                                         </div>
 
@@ -486,6 +552,11 @@ defined( 'ABSPATH' ) || exit;
                                                 <%- getAdminValue('mail.admin.canceled') %>
                                             </textarea>
 
+                                            <textarea id="mail-admin-abandoned" class="field"
+                                                data-key="mail.admin.abandoned">
+                                                <%- getAdminValue('mail.admin.abandoned') %>
+                                            </textarea>
+
                                         </div>
                                     </div>
 
@@ -512,6 +583,13 @@ defined( 'ABSPATH' ) || exit;
                                     <textarea id="mail-confirmed" class="field"
                                               data-key="mail.confirmed"><%- _.findWhere(settings, {ea_key:'mail.confirmed'}).ea_value %></textarea>
                                 </td>
+                            </tr>
+                            <tr style="display:none;">
+                                <td>
+                                    <textarea id="mail-abandoned" class="field"
+                                              data-key="mail.abandoned"><%- _.findWhere(settings, {ea_key:'mail.abandoned'}) ? _.findWhere(settings, {ea_key:'mail.abandoned'}).ea_value : '' %></textarea>
+                                </td>
+                                <td></td>
                             </tr>
 
 
@@ -834,6 +912,21 @@ defined( 'ABSPATH' ) || exit;
             <div id="tab-full-calendar" class="form-section hidden">
               <span class="separator vertical"></span>
               <div class="form-container">
+                  <div class="form-item">
+                      <div class="label-with-tooltip">
+                          <label for="fullcalendar-ui-style"><?php esc_html_e('FullCalendar Design', 'easy-appointments'); ?></label>
+                          <span class="tooltip tooltip-right"
+                                data-tooltip="<?php esc_attr_e('Choose the frontend FullCalendar shortcode visual design. All settings and shortcode options remain active.', 'easy-appointments'); ?>"></span>
+                      </div>
+                      <%
+                          var fcStyleSetting = _.findWhere(settings, {ea_key:'fullcalendar.ui_style'});
+                          var fcUiStyle = (fcStyleSetting && (fcStyleSetting.ea_value === 'modern_month' || fcStyleSetting.ea_value === 'modern_week')) ? 'modern_month' : 'default';
+                      %>
+                      <select id="fullcalendar-ui-style" class="field" name="fullcalendar.ui_style" data-key="fullcalendar.ui_style">
+                          <option value="default" <% if (fcUiStyle === 'default') { %>selected<% } %>><?php esc_html_e('Classic (Default)', 'easy-appointments'); ?></option>
+                          <option value="modern_month" <% if (fcUiStyle === 'modern_month') { %>selected<% } %>><?php esc_html_e('Modern Calendar (2026 UI)', 'easy-appointments'); ?></option>
+                      </select>
+                  </div>
                   <div class="form-item">
                       <div class="label-with-tooltip">
                           <label for=""><?php esc_html_e('Allow public access to FullCalendar shortcode', 'easy-appointments'); ?></label>
@@ -1163,6 +1256,7 @@ defined( 'ABSPATH' ) || exit;
                                 <option value="TEXTAREA"><?php esc_html_e('Textarea', 'easy-appointments'); ?></option>
                                 <option value="PHONE"><?php esc_html_e('Phone', 'easy-appointments'); ?></option>
                                 <option value="EMAIL"><?php esc_html_e('Email', 'easy-appointments'); ?></option>
+                                <option value="FILE"><?php esc_html_e('File', 'easy-appointments'); ?></option>
                             </select>
                         </div>
                         <button class="button button-primary btn-add-field button-field"><?php esc_html_e('Add', 'easy-appointments'); ?></button>
@@ -1597,18 +1691,31 @@ defined( 'ABSPATH' ) || exit;
         <label>Label</label><input type="text" class="field-label" name="field-label" value="<%- item.label %>">
     </p>
 
-    <% if (item.type !== "PHONE" && item.type !== "SELECT" && item.type !== "MASKED") { %>
+    <% if (item.type !== "PHONE" && item.type !== "SELECT" && item.type !== "MASKED" && item.type !== "FILE") { %>
     <p>
         <label>Placeholder</label><input type="text" class="field-mixed" name="field-mixed" value="<%- item.mixed %>">
     </p>
     <% } %>
 
-    <% if (item.type !== "PHONE" && item.type !== "SELECT" && item.type !== "MASKED") { %>
+    <% if (item.type !== "PHONE" && item.type !== "SELECT" && item.type !== "MASKED" && item.type !== "FILE") { %>
     <p>
         <label>Default value</label><input type="text" class="field-default_value" name="field-default_value" value="<%- item.default_value %>">
         <small>You can put values from logged in user (list of keys: <?php
                                                                         // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
                                                                         echo EasyEAUserFieldMapper::all_field_keys(); ?>)</small>
+    </p>
+    <% } %>
+
+    <% if (item.type === "FILE") { %>
+    <p>
+        <label><?php esc_html_e('Allowed file extensions', 'easy-appointments'); ?></label>
+        <input type="text" class="field-mixed" name="field-mixed" value="<%- item.mixed %>" placeholder="pdf,jpg,jpeg,png,doc,docx">
+        <small><?php esc_html_e('Comma-separated extensions. Leave blank for default (pdf, jpg, jpeg, png, doc, docx).', 'easy-appointments'); ?></small>
+    </p>
+    <p>
+        <label><?php esc_html_e('Max file size (MB)', 'easy-appointments'); ?></label>
+        <input type="number" min="1" max="50" step="1" class="field-default_value" name="field-default_value" value="<%- item.default_value %>" placeholder="5">
+        <small><?php esc_html_e('Maximum upload size in MB (default: 5 MB).', 'easy-appointments'); ?></small>
     </p>
     <% } %>
 
@@ -1929,11 +2036,11 @@ defined( 'ABSPATH' ) || exit;
             const importSpinner = $('#ea-full-import-spinner');
 
             if (!fileInput.files.length) {
-                alert('Please select a JSON backup file.');
+                alert('<?php echo esc_js( __( 'Please select a JSON backup file.', 'easy-appointments' ) ); ?>');
                 return;
             }
 
-            if (!confirm('⚠ This will DELETE existing data and import backup. Continue?')) {
+            if (!confirm('<?php echo esc_js( __( '⚠ This will DELETE existing data and import the backup. Continue?', 'easy-appointments' ) ); ?>')) {
                 return;
             }
 
@@ -1944,7 +2051,7 @@ defined( 'ABSPATH' ) || exit;
 
             importButton.prop('disabled', true);
             importSpinner.show();
-            importButton.data('original-text', importButton.text()).text('Importing...');
+            importButton.data('original-text', importButton.text()).text('<?php echo esc_js( __( 'Importing…', 'easy-appointments' ) ); ?>');
 
             $.ajax({
                 url: ajaxurl,
@@ -1958,11 +2065,33 @@ defined( 'ABSPATH' ) || exit;
                     importButton.text(importButton.data('original-text') || '<?php esc_html_e('Import Data', 'easy-appointments'); ?>');
                 },
                 success: function(res) {
-                    alert(res.data || 'Import completed successfully.');
+                    if (res && res.success === false) {
+                        alert((res && res.data) || '<?php echo esc_js( __( 'Import failed.', 'easy-appointments' ) ); ?>');
+                        return;
+                    }
+                    alert((res && res.data) || '<?php echo esc_js( __( 'Import completed successfully.', 'easy-appointments' ) ); ?>');
                     location.reload();
                 },
-                error: function(xhr) {
-                    alert(xhr.responseJSON?.data || 'Import failed.');
+                error: function(xhr, textStatus) {
+                    var message = '';
+                    if (xhr.responseJSON && xhr.responseJSON.data) {
+                        message = xhr.responseJSON.data;
+                    } else if (xhr.status === 413) {
+                        message = '<?php echo esc_js( __( 'Upload failed: File exceeds server upload limit (HTTP 413 Payload Too Large). Please increase upload_max_filesize and post_max_size in php.ini.', 'easy-appointments' ) ); ?>';
+                    } else if (xhr.status === 504 || xhr.status === 502) {
+                        message = '<?php echo esc_js( __( 'Server timed out during import. The dataset may be too large for current server timeout settings.', 'easy-appointments' ) ); ?>';
+                    } else if (xhr.status === 500) {
+                        message = '<?php echo esc_js( __( 'Internal server error (HTTP 500). Please check your server PHP error logs.', 'easy-appointments' ) ); ?>';
+                    } else if (xhr.status === 403) {
+                        message = '<?php echo esc_js( __( 'Permission denied or session expired (HTTP 403). Please refresh the page and try again.', 'easy-appointments' ) ); ?>';
+                    } else if (textStatus === 'timeout') {
+                        message = '<?php echo esc_js( __( 'Request timed out while importing data.', 'easy-appointments' ) ); ?>';
+                    } else if (xhr.responseText && xhr.responseText.length < 300 && !/<[a-z][\s\S]*>/i.test(xhr.responseText)) {
+                        message = xhr.responseText;
+                    } else {
+                        message = '<?php echo esc_js( __( 'Import failed.', 'easy-appointments' ) ); ?>';
+                    }
+                    alert(message);
                 }
             });
         });

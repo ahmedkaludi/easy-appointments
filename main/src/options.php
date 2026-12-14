@@ -52,6 +52,21 @@ class EAOptions
             $page = 'reports';
         }
 
+        // Strip _new suffix from new UI slugs
+        if (substr($page, -4) === '_new') {
+            $page = substr($page, 0, -4);
+        }
+
+        // Map customers to customer
+        if ($page === 'customers') {
+            $page = 'customer';
+        }
+
+        // Map help_support to help_suppport
+        if ($page === 'help_support') {
+            $page = 'help_suppport';
+        }
+
         $option_name = "user.access.{$page}";
 
         $options_value = $this->get_option_value($option_name, '');
@@ -184,22 +199,38 @@ class EAOptions
             'fullcalendar.event.title_fields'       => '',
             'fullcalendar.manage_appointment.show'       => '0',
             'fullcalendar.event.template'   => '',
+            'fullcalendar.ui_style'         => 'default',
             'shortcode.compress'            => '1',
             'label.from_to'                 => '0',
+            'user.access.appointments'      => '',
             'user.access.services'          => '',
             'user.access.workers'           => '',
             'user.access.locations'         => '',
             'user.access.connections'       => '',
             'user.access.reports'           => '',
+            'user.access.vacation'          => '',
             'max.appointments_by_user'      => '0',
             'is_multiple_booking_allowed'   => '0',
+            'services.allow_multiple'       => '0',
+            'feedback.enabled'              => '0',
+            'services.order_by_sequence'    => '0',
             'webhook.endpoints' => '[]',
             'pending_message'   => 'Your appointment has been submitted and is currently pending approval. You will be notified once it is confirmed.',
             'confirmed_message'   => 'Your appointment has been confirmed. Thank you!',
             'reservation_message'   => 'Your appointment has been reserved. You will be notified once it is confirmed.',
             'trans.confirmation-title'   => 'Thank You for Booking!',
+            'style.font_family'          => '',
+            'style.primary_color'        => '',
+            'style.button_text_color'    => '',
+            'style.bg_color'             => '',
+            'style.surface_color'        => '',
+            'style.text_color'           => '',
+            'style.border_color'         => '',
+            'style.slot_bg_color'        => '',
+            'style.slot_text_color'      => '',
             'style.calendar_slot_fill'   => '0',
             'style.slot_fill_color'      => '#ef4444',
+            'form.style'                 => 'default',
             'daily_schedule.enabled'     => '0',
             'connection_expire.mail_enabled' => function_exists('get_option') ? (string) get_option('ea_connection_expire_mail_enabled', '1') : '1',
             'connection_expire.days_before'  => function_exists('get_option') ? (string) get_option('ea_connection_expire_days_before', '7') : '7',

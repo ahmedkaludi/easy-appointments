@@ -1,0 +1,209 @@
+/**
+ * Easy Appointments - Customer Feedback UI styles.
+ * Loaded after the shared manage.css (.ea-mnui-*) design system used by
+ * Locations, Services, Employees, Connections, Customers and Vacation.
+ */
+
+/* ---------- Summary Stat Cards ---------- */
+
+.ea-mnui-fb-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.ea-mnui-fb-stat-card {
+    background: var(--ea-card);
+    border: 1px solid var(--ea-border);
+    border-radius: var(--ea-radius);
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.ea-mnui-fb-stat-content {
+    min-width: 0;
+}
+
+.ea-mnui-fb-stat-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ea-text-muted);
+    margin-bottom: 6px;
+}
+
+.ea-mnui-fb-stat-value {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--ea-text);
+    line-height: 1.2;
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+}
+
+.ea-mnui-fb-stat-sub {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ea-text-muted);
+}
+
+.ea-mnui-fb-stat-status {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.ea-mnui-fb-settings-link {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ea-blue);
+    text-decoration: none;
+}
+
+.ea-mnui-fb-settings-link:hover {
+    color: var(--ea-blue-dark);
+    text-decoration: underline;
+}
+
+.ea-mnui-fb-stat-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: var(--ea-blue-light);
+    color: var(--ea-blue);
+}
+
+.ea-mnui-fb-stat-icon.is-rating {
+    background: #fef3c7;
+    color: #d97706;
+}
+
+.ea-mnui-fb-stat-icon.is-enabled {
+    background: var(--ea-green-light);
+    color: var(--ea-green);
+}
+
+.ea-mnui-fb-stat-icon.is-disabled {
+    background: var(--ea-red-light);
+    color: var(--ea-red);
+}
+
+/* ---------- Toolbar Filter & Search ---------- */
+
+.ea-mnui-fb-toolbar-form {
+    display: contents;
+}
+
+.ea-mnui-fb-filter-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ea-mnui-fb-filter-wrap label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ea-text-muted);
+    white-space: nowrap;
+    margin: 0;
+}
+
+.ea-mnui-wrap select.ea-mnui-fb-select {
+    border: 1px solid var(--ea-border);
+    border-radius: 8px;
+    padding: 0 30px 0 12px;
+    height: 36px;
+    line-height: 34px;
+    font-size: 13px;
+    font-family: inherit;
+    background-color: #fff;
+    color: var(--ea-text);
+    cursor: pointer;
+    min-width: 140px;
+    box-shadow: none;
+}
+
+.ea-mnui-wrap select.ea-mnui-fb-select:focus {
+    outline: none;
+    border-color: var(--ea-blue);
+    box-shadow: 0 0 0 3px var(--ea-blue-light);
+}
+
+/* ---------- Table Cells ---------- */
+
+.ea-mnui-fb-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 15px;
+    line-height: 1;
+    color: #f59e0b;
+    white-space: nowrap;
+}
+
+.ea-mnui-fb-star-dim {
+    color: #d1d5db;
+}
+
+.ea-mnui-fb-rating-score {
+    margin-left: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ea-text-muted);
+}
+
+.ea-mnui-fb-comment {
+    max-width: 340px;
+}
+
+.ea-mnui-fb-comment-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--ea-text);
+    line-height: 1.45;
+}
+
+.ea-mnui-fb-no-comment {
+    color: var(--ea-text-muted);
+    font-style: italic;
+}
+
+.ea-mnui-fb-booking-id {
+    font-weight: 600;
+    color: var(--ea-text);
+}
+
+.ea-mnui-fb-date {
+    white-space: nowrap;
+    color: var(--ea-text-muted);
+    font-size: 12.5px;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 900px) {
+    .ea-mnui-fb-stats {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 782px) {
+    .ea-mnui-fb-filter-wrap {
+        width: 100%;
+    }
+
+    .ea-mnui-wrap select.ea-mnui-fb-select {
+        flex: 1;
+    }
+}
