@@ -231,6 +231,9 @@
 
         function buildRow(row) {
             var isProcessing = processingId !== null && String(processingId) === String(row.id);
+            var connCount = parseInt(row.connections_count, 10) || 0;
+            var connBadgeClass = connCount > 0 ? 'ea-mnui-badge ea-mnui-badge-scheduled' : 'ea-mnui-badge ea-mnui-badge-inactive';
+            var connTitle = (i18n.linkedConnectionsTooltip || '%d linked connection(s)').replace('%d', connCount);
 
             var $row = $(
                 '<tr class="ea-mnui-row" data-id="' + escapeHtml(row.id) + '">' +
@@ -242,6 +245,7 @@
                     '<td><span class="ea-mnui-sub">' + escapeHtml(row.description) + '</span></td>' +
                     '<td>' + escapeHtml(row.email) + '</td>' +
                     '<td>' + escapeHtml(row.phone) + '</td>' +
+                    '<td><span class="' + connBadgeClass + '" title="' + escapeHtml(connTitle) + '">' + escapeHtml(connCount) + '</span></td>' +
                     '<td class="ea-mnui-col-actions">' +
                         buildGoogleButtonHtml(row) +
                         buildOutlookButtonHtml(row) +
@@ -410,6 +414,19 @@
             return ids;
         }
 
+        function selectedLinkedConnectionsCount() {
+            var total = 0;
+
+            $('.ea-mnui-row-check:checked').each(function () {
+                var row = $(this).closest('tr').data('row');
+                if (row && row.connections_count) {
+                    total += parseInt(row.connections_count, 10) || 0;
+                }
+            });
+
+            return total;
+        }
+
         $app.on('change', '#ea-mnui-select-all', function () {
             $('.ea-mnui-row-check').prop('checked', $(this).prop('checked'));
             checkBulkButton();
@@ -426,9 +443,20 @@
                 return;
             }
 
+            var linkedCount = selectedLinkedConnectionsCount();
+            var confirmMsg;
+            if (linkedCount > 0) {
+                var tpl = linkedCount === 1
+                    ? (i18n.confirmDeleteSelectedWithConnSingle || 'Delete %1$d employees? This will also delete %2$d linked connection.')
+                    : (i18n.confirmDeleteSelectedWithConnPlural || 'Delete %1$d employees? This will also delete %2$d linked connections.');
+                confirmMsg = tpl.replace('%1$d', ids.length).replace('%2$d', linkedCount);
+            } else {
+                confirmMsg = i18n.confirmDeleteSelected.replace('%d', ids.length);
+            }
+
             window.eaConfirm({
                 title: (i18n.deleteEmployees || 'Delete Employees'),
-                message: i18n.confirmDeleteSelected.replace('%d', ids.length),
+                message: confirmMsg,
                 confirmLabel: i18n.delete || 'Delete',
                 cancelLabel: i18n.cancel || 'Cancel',
                 isDanger: true,
@@ -613,9 +641,20 @@
                 return;
             }
 
+            var connCount = parseInt(row.connections_count, 10) || 0;
+            var confirmMsg;
+            if (connCount > 0) {
+                var tpl = connCount === 1
+                    ? (i18n.confirmDeleteWithConnSingle || 'Are you sure you want to delete "%1$s"? This employee is linked to %2$d connection, which will also be deleted.')
+                    : (i18n.confirmDeleteWithConnPlural || 'Are you sure you want to delete "%1$s"? This employee is linked to %2$d connections, which will also be deleted.');
+                confirmMsg = tpl.replace('%1$s', row.name || '').replace('%2$d', connCount);
+            } else {
+                confirmMsg = i18n.confirmDelete.replace('%s', row.name || '');
+            }
+
             window.eaConfirm({
                 title: (i18n.deleteEmployee || 'Delete Employee'),
-                message: i18n.confirmDelete.replace('%s', row.name || ''),
+                message: confirmMsg,
                 confirmLabel: i18n.delete || 'Delete',
                 cancelLabel: i18n.cancel || 'Cancel',
                 isDanger: true,

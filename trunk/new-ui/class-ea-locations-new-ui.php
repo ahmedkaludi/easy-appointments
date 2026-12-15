@@ -179,9 +179,20 @@ class EA_Locations_New_UI
                 'saving'                => esc_html__('Saving…', 'easy-appointments'),
                 'cancel'                => esc_html__('Cancel', 'easy-appointments'),
                 'loading'               => esc_html__('Loading locations…', 'easy-appointments'),
-                'confirmDelete'         => esc_html__('Are you sure you want to delete this?', 'easy-appointments'),
+                /* translators: %s: location name */
+                'confirmDelete'                         => esc_html__('Are you sure you want to delete "%s"?', 'easy-appointments'),
+                /* translators: 1: location name, 2: number of linked connections */
+                'confirmDeleteWithConnSingle'           => esc_html__('Are you sure you want to delete "%1$s"? This location is linked to %2$d connection, which will also be deleted.', 'easy-appointments'),
+                /* translators: 1: location name, 2: number of linked connections */
+                'confirmDeleteWithConnPlural'           => esc_html__('Are you sure you want to delete "%1$s"? This location is linked to %2$d connections, which will also be deleted.', 'easy-appointments'),
                 /* translators: %d: number of locations */
-                'confirmDeleteSelected' => esc_html__('Delete %d locations?', 'easy-appointments'),
+                'confirmDeleteSelected'                 => esc_html__('Delete %d locations?', 'easy-appointments'),
+                /* translators: 1: number of locations, 2: number of linked connections */
+                'confirmDeleteSelectedWithConnSingle'   => esc_html__('Delete %1$d locations? This will also delete %2$d linked connection.', 'easy-appointments'),
+                /* translators: 1: number of locations, 2: number of linked connections */
+                'confirmDeleteSelectedWithConnPlural'   => esc_html__('Delete %1$d locations? This will also delete %2$d linked connections.', 'easy-appointments'),
+                /* translators: %d: number of linked connections */
+                'linkedConnectionsTooltip'              => esc_html__('%d linked connection(s)', 'easy-appointments'),
                 'deletedSuccess'        => esc_html__('Location(s) deleted successfully.', 'easy-appointments'),
                 'savedSuccess'          => esc_html__('Location saved successfully.', 'easy-appointments'),
                 'genericError'          => esc_html__('Something went wrong. Please try again.', 'easy-appointments'),

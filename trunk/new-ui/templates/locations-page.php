@@ -66,6 +66,7 @@ if (!defined('WPINC')) {
                             <th><a href="#" class="ea-mnui-set-sort" data-key="name"><?php esc_html_e('Name', 'easy-appointments'); ?></a></th>
                             <th><?php esc_html_e('Address', 'easy-appointments'); ?></th>
                             <th><?php esc_html_e('Location', 'easy-appointments'); ?></th>
+                            <th><?php esc_html_e('Connections', 'easy-appointments'); ?></th>
                             <th class="ea-mnui-col-actions"><?php esc_html_e('Actions', 'easy-appointments'); ?></th>
                         </tr>
                     </thead>

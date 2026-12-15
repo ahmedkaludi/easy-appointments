@@ -181,9 +181,19 @@ class EA_Workers_New_UI
                 'cancel'                => esc_html__('Cancel', 'easy-appointments'),
                 'loading'               => esc_html__('Loading employees…', 'easy-appointments'),
                 /* translators: %s: employee name */
-                'confirmDelete'         => esc_html__('Are you sure you want to delete "%s"?', 'easy-appointments'),
+                'confirmDelete'                         => esc_html__('Are you sure you want to delete "%s"?', 'easy-appointments'),
+                /* translators: 1: employee name, 2: number of linked connections */
+                'confirmDeleteWithConnSingle'           => esc_html__('Are you sure you want to delete "%1$s"? This employee is linked to %2$d connection, which will also be deleted.', 'easy-appointments'),
+                /* translators: 1: employee name, 2: number of linked connections */
+                'confirmDeleteWithConnPlural'           => esc_html__('Are you sure you want to delete "%1$s"? This employee is linked to %2$d connections, which will also be deleted.', 'easy-appointments'),
                 /* translators: %d: number of employees */
-                'confirmDeleteSelected' => esc_html__('Delete %d employees?', 'easy-appointments'),
+                'confirmDeleteSelected'                 => esc_html__('Delete %d employees?', 'easy-appointments'),
+                /* translators: 1: number of employees, 2: number of linked connections */
+                'confirmDeleteSelectedWithConnSingle'   => esc_html__('Delete %1$d employees? This will also delete %2$d linked connection.', 'easy-appointments'),
+                /* translators: 1: number of employees, 2: number of linked connections */
+                'confirmDeleteSelectedWithConnPlural'   => esc_html__('Delete %1$d employees? This will also delete %2$d linked connections.', 'easy-appointments'),
+                /* translators: %d: number of linked connections */
+                'linkedConnectionsTooltip'              => esc_html__('%d linked connection(s)', 'easy-appointments'),
                 'deletedSuccess'        => esc_html__('Employee(s) deleted successfully.', 'easy-appointments'),
                 'savedSuccess'          => esc_html__('Employee saved successfully.', 'easy-appointments'),
                 'genericError'          => esc_html__('Something went wrong. Please try again.', 'easy-appointments'),

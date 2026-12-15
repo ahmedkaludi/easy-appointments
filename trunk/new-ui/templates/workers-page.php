@@ -67,6 +67,7 @@ if (!defined('WPINC')) {
                             <th><?php esc_html_e('Description', 'easy-appointments'); ?></th>
                             <th><?php esc_html_e('Email', 'easy-appointments'); ?></th>
                             <th><?php esc_html_e('Phone', 'easy-appointments'); ?></th>
+                            <th><?php esc_html_e('Connections', 'easy-appointments'); ?></th>
                             <th class="ea-mnui-col-actions"><?php esc_html_e('Actions', 'easy-appointments'); ?></th>
                         </tr>
                     </thead>
