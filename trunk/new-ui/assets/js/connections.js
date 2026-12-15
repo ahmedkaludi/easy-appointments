@@ -44,13 +44,20 @@
         var editingId = null;
         var processingId = null;
         var isBulk = false;
+        var ALLOWED_PER_PAGE = [10, 25, 50, 100];
+        var storedPerPage = window.localStorage.getItem('ea-mnui-connections-per-page') || window.localStorage.getItem('ea-naui-per-page');
         var currentPage = 1;
-        var perPage = parseInt(window.localStorage.getItem('ea-mnui-connections-per-page') || window.localStorage.getItem('ea-naui-per-page') || 10, 10);
+        var perPage = typeof window.eaNormalizePerPage === 'function'
+            ? window.eaNormalizePerPage(storedPerPage, ALLOWED_PER_PAGE, 10)
+            : 10;
 
         var $tableBody = $('#ea-mnui-rows');
         var $emptyState = $('#ea-mnui-empty');
         var $statusMsg = $('#ea-mnui-status-msg');
         var $bulkDeleteBtn = $('.ea-mnui-delete-selected');
+        var $paginationContainer = $('.ea-mnui-pagination-container');
+        var $totalCount = $('#ea-mnui-total-count');
+        var $perPageSelect = $('#ea-mnui-per-page-select');
         var $filterFrom = $('#ea-mnui-filter-from');
         var $filterTo = $('#ea-mnui-filter-to');
         var $filterClearDates = $('#ea-mnui-filter-clear-dates');
@@ -368,6 +375,21 @@
             $pag.append($nextBtn);
         }
 
+        function renderTotalCount(totalCount, pageLength) {
+            if (typeof window.eaRenderTotalCount === 'function') {
+                window.eaRenderTotalCount({
+                    container: $paginationContainer,
+                    countEl: $totalCount,
+                    currentPage: currentPage,
+                    perPage: perPage,
+                    pageLength: pageLength,
+                    totalRecords: totalCount,
+                    showingSingle: i18n.showingSingle || 'Showing %d connection',
+                    showingRange: i18n.showingRange || 'Showing %1$d–%2$d of %3$d connections'
+                });
+            }
+        }
+
         function render() {
             var list = filteredSorted();
 
@@ -376,13 +398,20 @@
             if (!list.length) {
                 $emptyState.show();
                 $('#ea-mnui-pagination').empty();
-                $('.ea-mnui-pagination-container').hide();
+                renderTotalCount(0, 0);
                 checkBulkButton();
                 return;
             }
 
             $emptyState.hide();
-            $('.ea-mnui-pagination-container').css('display', 'flex');
+
+            var totalPages = Math.max(1, Math.ceil(list.length / perPage));
+            if (currentPage > totalPages) {
+                currentPage = totalPages;
+            }
+            if (currentPage < 1) {
+                currentPage = 1;
+            }
 
             var startIndex = (currentPage - 1) * perPage;
             var endIndex = startIndex + perPage;
@@ -393,6 +422,7 @@
             });
 
             renderPagination(list.length);
+            renderTotalCount(list.length, pageRecords.length);
             checkBulkButton();
         }
 
@@ -634,7 +664,9 @@
         });
 
         $app.on('change', '#ea-mnui-per-page-select', function () {
-            perPage = parseInt($(this).val(), 10);
+            perPage = typeof window.eaNormalizePerPage === 'function'
+                ? window.eaNormalizePerPage($(this).val(), ALLOWED_PER_PAGE, 10)
+                : 10;
             window.localStorage.setItem('ea-mnui-connections-per-page', perPage);
             currentPage = 1;
             render();
@@ -1839,7 +1871,7 @@
          * ---------- Init ----------
          */
         populateReferenceUi();
-        $('#ea-mnui-per-page-select').val(perPage);
+        $perPageSelect.val(String(perPage));
         renderExtendBar();
         initDatepickers();
         initFilterDatepickers();

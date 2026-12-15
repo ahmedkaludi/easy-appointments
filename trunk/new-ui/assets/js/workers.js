@@ -24,6 +24,9 @@
         var cfg = eaNewWorkersUI;
         var i18n = cfg.i18n;
 
+        var ALLOWED_PER_PAGE = [10, 25, 50, 100];
+        var storedPerPage = window.localStorage.getItem('ea-mnui-workers-per-page');
+
         var workers = [];
         var searchTerm = '';
         var sortBy = 'id';
@@ -32,12 +35,19 @@
         var processingId = null;
         var isPro = false;
         var currentPage = 1;
+        var perPage = typeof window.eaNormalizePerPage === 'function'
+            ? window.eaNormalizePerPage(storedPerPage, ALLOWED_PER_PAGE, 10)
+            : 10;
         var totalPages = 0;
+        var totalRecords = 0;
 
         var $tableBody = $('#ea-mnui-rows');
         var $emptyState = $('#ea-mnui-empty');
         var $statusMsg = $('#ea-mnui-status-msg');
         var $bulkDeleteBtn = $('.ea-mnui-delete-selected');
+        var $paginationContainer = $('.ea-mnui-pagination-container');
+        var $totalCount = $('#ea-mnui-total-count');
+        var $perPageSelect = $('#ea-mnui-per-page-select');
 
         var $drawer = $('#ea-mnui-drawer');
         var $drawerForm = $('#ea-mnui-drawer-form');
@@ -100,6 +110,7 @@
                     action: 'ea_workers',
                     _wpnonce: cfg.restNonce,
                     paged: currentPage,
+                    per_page: perPage,
                     search: searchTerm,
                     sortBy: sortBy,
                     sortDir: sortDir
@@ -109,10 +120,19 @@
                     workers = $.isArray(response.data) ? response.data : [];
                     totalPages = response.total_pages || 0;
                     currentPage = response.paged || 1;
+                    totalRecords = response.total_records !== undefined
+                        ? (parseInt(response.total_records, 10) || 0)
+                        : workers.length;
+
+                    if (!workers.length && totalRecords > 0 && currentPage > 1) {
+                        loadWorkers(Math.max(1, totalPages));
+                        return;
+                    }
                 } else {
                     workers = $.isArray(response) ? response : [];
                     totalPages = 0;
                     currentPage = 1;
+                    totalRecords = workers.length;
                 }
                 render();
                 checkAllGoogleConnections();
@@ -172,12 +192,28 @@
             $pag.append($nextBtn);
         }
 
+        function renderTotalCount() {
+            if (typeof window.eaRenderTotalCount === 'function') {
+                window.eaRenderTotalCount({
+                    container: $paginationContainer,
+                    countEl: $totalCount,
+                    currentPage: currentPage,
+                    perPage: perPage,
+                    pageLength: workers.length,
+                    totalRecords: totalRecords,
+                    showingSingle: i18n.showingSingle || 'Showing %d employee',
+                    showingRange: i18n.showingRange || 'Showing %1$d–%2$d of %3$d employees'
+                });
+            }
+        }
+
         function render() {
             $tableBody.empty();
 
             if (!workers.length) {
                 $emptyState.show();
                 $('#ea-mnui-pagination').empty();
+                renderTotalCount();
                 checkBulkButton();
                 return;
             }
@@ -189,6 +225,7 @@
             });
 
             renderPagination();
+            renderTotalCount();
             checkBulkButton();
         }
 
@@ -457,6 +494,14 @@
             }
         });
 
+        $app.on('change', '#ea-mnui-per-page-select', function () {
+            perPage = typeof window.eaNormalizePerPage === 'function'
+                ? window.eaNormalizePerPage($(this).val(), ALLOWED_PER_PAGE, 10)
+                : 10;
+            window.localStorage.setItem('ea-mnui-workers-per-page', perPage);
+            loadWorkers(1);
+        });
+
         $app.on('click', '.ea-mnui-refresh', function (e) {
             e.preventDefault();
             loadWorkers();
@@ -583,16 +628,16 @@
                         '&_wpnonce=' + encodeURIComponent(cfg.restNonce) + '&_method=DELETE';
 
                     $.post(url).done(function () {
-                        workers = workers.filter(function (item) {
-                            return String(item.id) !== String(row.id);
-                        });
                         showNotice(i18n.deletedSuccess);
-                        hideScreenLoader();
+                        if (workers.length <= 1 && currentPage > 1) {
+                            currentPage -= 1;
+                        }
+                        processingId = null;
+                        loadWorkers();
                     }).fail(function () {
+                        processingId = null;
                         showNotice(i18n.genericError);
                         hideScreenLoader();
-                    }).always(function () {
-                        processingId = null;
                         render();
                     });
                 }
@@ -773,6 +818,7 @@
         /**
          * ---------- Init ----------
          */
+        $perPageSelect.val(String(perPage));
         checkIsPro();
         loadWorkers();
     });

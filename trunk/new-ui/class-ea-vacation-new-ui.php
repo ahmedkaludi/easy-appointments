@@ -264,6 +264,10 @@ class EA_Vacation_New_UI
                 'addDate'               => esc_html__('Add date', 'easy-appointments'),
                 'dateAlreadyAdded'      => esc_html__('That date has already been added.', 'easy-appointments'),
                 'workers'               => esc_html__('Employees', 'easy-appointments'),
+                /* translators: 1: first item number, 2: last item number, 3: total vacations count */
+                'showingRange'          => esc_html__('Showing %1$d–%2$d of %3$d vacations', 'easy-appointments'),
+                /* translators: %d: total vacations count */
+                'showingSingle'         => esc_html__('Showing %d vacation', 'easy-appointments'),
             ),
         );
     }

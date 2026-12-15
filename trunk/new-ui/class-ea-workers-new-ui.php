@@ -208,6 +208,10 @@ class EA_Workers_New_UI
                 'disconnectGC'          => esc_html__('Disconnect Google Calendar', 'easy-appointments'),
                 'disconnectOutlook'     => esc_html__('Disconnect Outlook Calendar', 'easy-appointments'),
                 'disconnectBtn'         => esc_html__('Disconnect', 'easy-appointments'),
+                /* translators: 1: first item number, 2: last item number, 3: total employees count */
+                'showingRange'          => esc_html__('Showing %1$d–%2$d of %3$d employees', 'easy-appointments'),
+                /* translators: %d: total employees count */
+                'showingSingle'         => esc_html__('Showing %d employee', 'easy-appointments'),
             ),
         );
     }

@@ -271,6 +271,10 @@ class EA_Appointments_New_UI
                 'deleteAppointment'      => esc_html__('Delete Appointment', 'easy-appointments'),
                 'statusUpdatedSuccess'   => esc_html__('Status updated successfully!', 'easy-appointments'),
                 'statusUpdateFailed'     => esc_html__('Failed to update status.', 'easy-appointments'),
+                /* translators: 1: first item number, 2: last item number, 3: total appointments count */
+                'showingRange'           => esc_html__('Showing %1$d–%2$d of %3$d appointments', 'easy-appointments'),
+                /* translators: %d: total appointments count */
+                'showingSingle'          => esc_html__('Showing %d appointment', 'easy-appointments'),
             ),
         );
     }

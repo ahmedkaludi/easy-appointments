@@ -227,6 +227,12 @@ class EA_Daily_Schedule_New_UI
                 'statusUpdated'     => esc_html__('Appointment status updated successfully.', 'easy-appointments'),
                 'genericError'      => esc_html__('Something went wrong. Please try again.', 'easy-appointments'),
                 'noSlotsFound'      => esc_html__('No slots found for this date. Check working hours or select a different date.', 'easy-appointments'),
+                /* translators: 1: first slot number, 2: last slot number, 3: total slots count */
+                'showingRange'      => esc_html__('Showing %1$d–%2$d of %3$d slots', 'easy-appointments'),
+                /* translators: %d: total slots count */
+                'showingSingle'     => esc_html__('Showing %d slot', 'easy-appointments'),
+                /* translators: %d: total slots count */
+                'showingAll'        => esc_html__('Showing all %d slots', 'easy-appointments'),
             ),
         );
     }

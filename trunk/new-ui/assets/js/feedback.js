@@ -22,6 +22,12 @@
         var $bulkDeleteBtn = $('.ea-mnui-delete-selected');
         var $selectAll = $('#ea-mnui-select-all');
         var $filterForm = $('#ea-mnui-fb-filter-form');
+        var $paginationContainer = $('.ea-mnui-pagination-container');
+        var $totalCount = $('#ea-mnui-total-count');
+        var $perPageSelect = $('#ea-mnui-per-page-select');
+        var currentPage = parseInt($paginationContainer.attr('data-paged'), 10) || 1;
+        var perPage = parseInt($paginationContainer.attr('data-per-page'), 10) || 10;
+        var totalRecords = parseInt($paginationContainer.attr('data-total-records'), 10) || 0;
 
         var noticeTimer = null;
 
@@ -84,8 +90,22 @@
                     $tableBody.html('<tr id="ea-fb-empty-row"><td colspan="8">' + (i18n.noResults || 'No customer feedback found.') + '</td></tr>');
                 }
                 $('#ea-mnui-pagination').empty();
+                $paginationContainer.hide();
+                $totalCount.text('');
             } else {
                 $emptyState.hide();
+                if (typeof window.eaRenderTotalCount === 'function') {
+                    window.eaRenderTotalCount({
+                        container: $paginationContainer,
+                        countEl: $totalCount,
+                        currentPage: currentPage,
+                        perPage: perPage,
+                        pageLength: remaining,
+                        totalRecords: totalRecords,
+                        showingSingle: i18n.showingSingle || 'Showing %d entry',
+                        showingRange: i18n.showingRange || 'Showing %1$d–%2$d of %3$d entries'
+                    });
+                }
             }
             checkBulkButton();
         }
@@ -129,7 +149,11 @@
             $.post(cfg.ajaxUrl, payload, null, 'json').done(function (res) {
                 if (res && res.success) {
                     $.each(ids, function (_, id) {
-                        $('tr[data-feedback-row="' + id + '"]').remove();
+                        var $removed = $('tr[data-feedback-row="' + id + '"]');
+                        if ($removed.length) {
+                            totalRecords = Math.max(0, totalRecords - 1);
+                            $removed.remove();
+                        }
                     });
                     updateStatsFromResponse(res.data);
                     updateEmptyState();
@@ -160,6 +184,16 @@
 
         // Rating filter change submits GET form on page 1
         $app.on('change', '#ea-fb-rating-filter', function () {
+            $filterForm.trigger('submit');
+        });
+
+        // Per-page selector submits GET form on page 1
+        $app.on('change', '#ea-mnui-per-page-select', function () {
+            var val = $(this).val();
+            if (typeof window.eaNormalizePerPage === 'function') {
+                val = window.eaNormalizePerPage(val, [10, 25, 50, 100], 10);
+            }
+            $filterForm.find('input[name="per_page"]').val(val);
             $filterForm.trigger('submit');
         });
 

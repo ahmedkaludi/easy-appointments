@@ -187,6 +187,10 @@ class EA_Locations_New_UI
                 'genericError'          => esc_html__('Something went wrong. Please try again.', 'easy-appointments'),
                 'deleteLocation'        => esc_html__('Delete Location', 'easy-appointments'),
                 'deleteLocations'       => esc_html__('Delete Locations', 'easy-appointments'),
+                /* translators: 1: first item number, 2: last item number, 3: total locations count */
+                'showingRange'          => esc_html__('Showing %1$d–%2$d of %3$d locations', 'easy-appointments'),
+                /* translators: %d: total locations count */
+                'showingSingle'         => esc_html__('Showing %d location', 'easy-appointments'),
             ),
         );
     }

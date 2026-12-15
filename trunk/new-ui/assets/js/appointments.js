@@ -33,11 +33,15 @@
         var connections = cache.connections || [];
         var vacations = cache.vacations || [];
 
+        var ALLOWED_PER_PAGE = [10, 25, 50, 100];
+        var storedPerPage = window.localStorage.getItem('ea-naui-per-page');
         var appointments = [];
         var sortBy = 'id';
         var orderBy = 'DESC';
         var currentPage = 1;
-        var perPage = parseInt(window.localStorage.getItem('ea-naui-per-page') || 10, 10);
+        var perPage = typeof window.eaNormalizePerPage === 'function'
+            ? window.eaNormalizePerPage(storedPerPage, ALLOWED_PER_PAGE, 10)
+            : 10;
 
         var $tableBody = $('#ea-naui-rows');
         var $emptyState = $('#ea-naui-empty');
@@ -45,6 +49,9 @@
         var $bulkCancelAll = $('.ea-naui-cancel-all');
         var $bulkCancelSelected = $('.ea-naui-cancel-selected');
         var $bulkDeleteSelected = $('.ea-naui-delete-selected');
+        var $paginationContainer = $('.ea-naui-pagination-container');
+        var $totalCount = $('#ea-naui-total-count');
+        var $perPageSelect = $('#ea-naui-per-page-select');
 
         var $drawer = $('#ea-naui-drawer');
         var $drawerForm = $('#ea-naui-drawer-form');
@@ -486,19 +493,41 @@
             $pag.append($nextBtn);
         }
 
+        function renderTotalCount(pageLength) {
+            if (typeof window.eaRenderTotalCount === 'function') {
+                window.eaRenderTotalCount({
+                    container: $paginationContainer,
+                    countEl: $totalCount,
+                    currentPage: currentPage,
+                    perPage: perPage,
+                    pageLength: pageLength,
+                    totalRecords: appointments.length,
+                    showingSingle: i18n.showingSingle || 'Showing %d appointment',
+                    showingRange: i18n.showingRange || 'Showing %1$d–%2$d of %3$d appointments'
+                });
+            }
+        }
+
         function renderRows() {
             $tableBody.empty();
 
             if (!appointments.length) {
                 $emptyState.show();
                 $('#ea-naui-pagination').empty();
-                $('.ea-naui-pagination-container').hide();
+                renderTotalCount(0);
                 checkBulkButtons();
                 return;
             }
 
             $emptyState.hide();
-            $('.ea-naui-pagination-container').css('display', 'flex');
+
+            var totalPages = Math.max(1, Math.ceil(appointments.length / perPage));
+            if (currentPage > totalPages) {
+                currentPage = totalPages;
+            }
+            if (currentPage < 1) {
+                currentPage = 1;
+            }
 
             var startIndex = (currentPage - 1) * perPage;
             var endIndex = startIndex + perPage;
@@ -509,6 +538,7 @@
             });
 
             renderPagination();
+            renderTotalCount(pageAppointments.length);
             checkBulkButtons();
         }
 
@@ -1328,7 +1358,9 @@
         });
 
         $app.on('change', '#ea-naui-per-page-select', function () {
-            perPage = parseInt($(this).val(), 10);
+            perPage = typeof window.eaNormalizePerPage === 'function'
+                ? window.eaNormalizePerPage($(this).val(), ALLOWED_PER_PAGE, 10)
+                : 10;
             window.localStorage.setItem('ea-naui-per-page', perPage);
             currentPage = 1;
             renderRows();
@@ -1464,7 +1496,7 @@
         $('#ea-naui-period').val(savedPeriod);
         applyQuickPeriod(savedPeriod);
 
-        $('#ea-naui-per-page-select').val(perPage);
+        $perPageSelect.val(String(perPage));
 
         loadAppointments();
 

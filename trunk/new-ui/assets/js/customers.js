@@ -12,7 +12,13 @@
     // ---------------------------------------------------------------
     // State
     // ---------------------------------------------------------------
+    var ALLOWED_PER_PAGE = [10, 25, 50, 100];
+    var storedPerPage = window.localStorage.getItem('ea-mnui-customers-per-page');
     var currentPage = 1;
+    var perPage = typeof window.eaNormalizePerPage === 'function'
+        ? window.eaNormalizePerPage(storedPerPage, ALLOWED_PER_PAGE, 10)
+        : 10;
+    var totalRecords = 0;
     var currentSearch = '';
     var currentCustomerId = null;
     var currentApptType = 'upcoming';
@@ -66,20 +72,35 @@
 
         ajaxPost('ea_get_customers_ajax', {
             search: currentSearch,
-            paged: currentPage
+            paged: currentPage,
+            per_page: perPage
         }, cfg.nonces.list).done(function (res) {
             if (!res || !res.success && !res.data) {
+                totalRecords = 0;
                 renderRows([], 1, 0);
                 hideScreenLoader();
                 return;
             }
 
             var list = res.data || [];
-            renderRows(list, res.paged || currentPage, res.total_pages || 0);
+            var totalPages = res.total_pages || 0;
+            var resPage = res.paged || currentPage;
+            totalRecords = res.total_records !== undefined
+                ? (parseInt(res.total_records, 10) || 0)
+                : list.length;
+
+            if (!list.length && totalRecords > 0 && resPage > 1) {
+                fetchCustomers(currentSearch, Math.max(1, totalPages));
+                return;
+            }
+
+            renderRows(list, resPage, totalPages);
             hideScreenLoader();
         }).fail(function () {
             hideScreenLoader();
+            totalRecords = 0;
             $rows.html('');
+            renderTotalCount(1, 0);
             setStatus(i18n.genericError || 'Something went wrong. Please try again.');
         });
     }
@@ -94,6 +115,7 @@
         if (!list.length) {
             $('#ea-mnui-empty').show();
             renderPagination(paged, totalPages);
+            renderTotalCount(paged, 0);
             return;
         }
         $('#ea-mnui-empty').hide();
@@ -125,6 +147,22 @@
         });
 
         renderPagination(paged, totalPages);
+        renderTotalCount(paged, list.length);
+    }
+
+    function renderTotalCount(paged, pageLength) {
+        if (typeof window.eaRenderTotalCount === 'function') {
+            window.eaRenderTotalCount({
+                container: '.ea-mnui-pagination-container',
+                countEl: '#ea-mnui-total-count',
+                currentPage: paged,
+                perPage: perPage,
+                pageLength: pageLength,
+                totalRecords: totalRecords,
+                showingSingle: i18n.showingSingle || 'Showing %d customer',
+                showingRange: i18n.showingRange || 'Showing %1$d–%2$d of %3$d customers'
+            });
+        }
     }
 
     function renderPagination(paged, totalPages) {
@@ -482,6 +520,7 @@
     // Events
     // ---------------------------------------------------------------
     $(function () {
+        $('#ea-mnui-per-page-select').val(String(perPage));
         fetchCustomers('', 1);
 
         $('.ea-mnui-add-new').on('click', function (e) {
@@ -586,6 +625,14 @@
             if (page) {
                 fetchCustomers(currentSearch, page);
             }
+        });
+
+        $(document).on('change', '#ea-mnui-per-page-select', function () {
+            perPage = typeof window.eaNormalizePerPage === 'function'
+                ? window.eaNormalizePerPage($(this).val(), ALLOWED_PER_PAGE, 10)
+                : 10;
+            window.localStorage.setItem('ea-mnui-customers-per-page', perPage);
+            fetchCustomers(currentSearch, 1);
         });
 
         $('#ea-mnui-drawer-close, .ea-mnui-drawer-cancel').on('click', function (e) {

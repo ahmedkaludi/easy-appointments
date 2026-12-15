@@ -3576,17 +3576,7 @@ class EAAjax
             if (isset($_POST['paged'])) {
                 $paged = max(1, absint($_POST['paged']));
             }
-            $allowed_per_page = array(10, 25, 50, 100);
-            $per_page = 10;
-            if (isset($_GET['per_page'])) {
-                $per_page = absint($_GET['per_page']);
-            }
-            if (isset($_POST['per_page'])) {
-                $per_page = absint($_POST['per_page']);
-            }
-            if (!in_array($per_page, $allowed_per_page, true)) {
-                $per_page = 10;
-            }
+            $per_page = $this->get_validated_per_page(10);
             $offset = ($paged - 1) * $per_page;
 
             $search = isset($_GET['search']) ? sanitize_text_field(wp_unslash($_GET['search'])) : '';
@@ -3709,7 +3699,7 @@ class EAAjax
             if (isset($_POST['paged'])) {
                 $paged = max(1, absint($_POST['paged']));
             }
-            $per_page = 10;
+            $per_page = $this->get_validated_per_page(10);
             $offset = ($paged - 1) * $per_page;
 
             $search = isset($_GET['search']) ? sanitize_text_field(wp_unslash($_GET['search'])) : '';
@@ -3810,7 +3800,7 @@ class EAAjax
             if (isset($_POST['paged'])) {
                 $paged = max(1, absint($_POST['paged']));
             }
-            $per_page = 10;
+            $per_page = $this->get_validated_per_page(10);
             $offset = ($paged - 1) * $per_page;
 
             $search = isset($_GET['search']) ? sanitize_text_field(wp_unslash($_GET['search'])) : '';
@@ -5388,7 +5378,7 @@ class EAAjax
         global $wpdb;
 
         $table = $wpdb->prefix . 'ea_customers';
-        $per_page = 10;
+        $per_page = $this->get_validated_per_page(10);
         // phpcs:ignore WordPress.Security.NonceVerification.Missing
         $paged = isset( $_POST['paged'] )
         ? max( 1, absint( wp_unslash( $_POST['paged'] ) ) )
@@ -5428,7 +5418,31 @@ class EAAjax
             'data' => $customers,
             'total_pages' => ceil($total_customers / $per_page),
             'paged' => $paged,
+            'total_records' => intval($total_customers),
         ]);
+    }
+
+    /**
+     * Resolve and validate the requested items-per-page count.
+     *
+     * @param int $default Fallback per-page value.
+     * @return int
+     */
+    private function get_validated_per_page($default = 10)
+    {
+        $allowed_per_page = array(10, 25, 50, 100);
+        $per_page = $default;
+
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing -- Caller validates nonce before reading pagination params.
+        if (isset($_GET['per_page'])) {
+            $per_page = absint(wp_unslash($_GET['per_page']));
+        }
+        if (isset($_POST['per_page'])) {
+            $per_page = absint(wp_unslash($_POST['per_page']));
+        }
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing
+
+        return in_array($per_page, $allowed_per_page, true) ? $per_page : $default;
     }
 
     public function handle_update_customer_ajax() {

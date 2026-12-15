@@ -305,6 +305,10 @@ class EA_Connections_New_UI
                 'defaultLabel'               => esc_html__('default', 'easy-appointments'),
                 'globalDefault'              => esc_html__('Global default', 'easy-appointments'),
                 'invalidCancelTime'          => esc_html__('Please enter a valid time (e.g. 02:00 or 24:00).', 'easy-appointments'),
+                /* translators: 1: first item number, 2: last item number, 3: total connections count */
+                'showingRange'               => esc_html__('Showing %1$d–%2$d of %3$d connections', 'easy-appointments'),
+                /* translators: %d: total connections count */
+                'showingSingle'              => esc_html__('Showing %d connection', 'easy-appointments'),
             ),
         );
     }

@@ -76,7 +76,21 @@ if (!defined('WPINC')) {
                 </div>
             </div>
 
-            <div id="ea-mnui-pagination" class="ea-mnui-pagination"></div>
+            <div class="ea-mnui-pagination-container" style="display:none;">
+                <div id="ea-mnui-pagination" class="ea-mnui-pagination"></div>
+                <div class="ea-mnui-pagination-right">
+                    <span id="ea-mnui-total-count" class="ea-mnui-total-count"></span>
+                    <div class="ea-mnui-per-page">
+                        <label for="ea-mnui-per-page-select"><?php esc_html_e('Per page:', 'easy-appointments'); ?></label>
+                        <select id="ea-mnui-per-page-select">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 

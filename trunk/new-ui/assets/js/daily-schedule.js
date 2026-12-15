@@ -37,12 +37,15 @@
         var activeSlot = null;
 
         // Pagination State
+        var ALLOWED_PER_PAGE = [10, 25, 50, 100, 0];
         var currentPage = 1;
         var perPage = (function () {
             try {
                 var saved = localStorage.getItem('ea_ds_per_page');
                 if (saved !== null) {
-                    return parseInt(saved, 10);
+                    return typeof window.eaNormalizePerPage === 'function'
+                        ? window.eaNormalizePerPage(saved, ALLOWED_PER_PAGE, 10)
+                        : parseInt(saved, 10);
                 }
             } catch (e) {}
             return 10;
@@ -341,25 +344,35 @@
         }
 
         // ==========================================================================
-        // Render Pagination (Shown if records are more)
+        // Render Pagination
         // ==========================================================================
         function renderPagination(totalFiltered, totalPages, startIndex, endIndex) {
-            // "add pagination if records are more"
-            // If total filtered records are 10 or fewer and perPage is 10 (or All), pagination is not needed
-            if (totalFiltered <= 10 && perPage === 10) {
+            if (!totalFiltered) {
                 $paginationContainer.hide();
                 return;
             }
 
-            // Records are more than 10 or custom perPage is active
-            $paginationContainer.css('display', 'flex');
             $perPageSelect.val(perPage);
 
-            // Info text
-            if (perPage > 0 && totalFiltered > perPage) {
-                $paginationInfoText.text('Showing ' + (startIndex + 1) + '–' + endIndex + ' of ' + totalFiltered + ' slots');
+            if (typeof window.eaRenderTotalCount === 'function') {
+                window.eaRenderTotalCount({
+                    container: $paginationContainer,
+                    countEl: $paginationInfoText,
+                    currentPage: currentPage,
+                    perPage: perPage,
+                    pageLength: endIndex - startIndex,
+                    totalRecords: totalFiltered,
+                    showingSingle: i18n.showingSingle || 'Showing %d slot',
+                    showingRange: i18n.showingRange || 'Showing %1$d–%2$d of %3$d slots',
+                    showingAll: i18n.showingAll || 'Showing all %d slots'
+                });
             } else {
-                $paginationInfoText.text('Showing all ' + totalFiltered + ' slots');
+                $paginationContainer.css('display', 'flex');
+                if (perPage > 0 && totalFiltered > perPage) {
+                    $paginationInfoText.text('Showing ' + (startIndex + 1) + '–' + endIndex + ' of ' + totalFiltered + ' slots');
+                } else {
+                    $paginationInfoText.text('Showing all ' + totalFiltered + ' slots');
+                }
             }
 
             // Page buttons

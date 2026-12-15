@@ -230,6 +230,77 @@
         $pag.append($nextBtn);
     };
 
+    /**
+     * Validate a per-page setting against an allowed list.
+     *
+     * @param {*} value Candidate value.
+     * @param {number[]} allowed Allowed positive integer values (0 allowed if included).
+     * @param {number} fallback Default value when invalid.
+     * @return {number}
+     */
+    window.eaNormalizePerPage = function (value, allowed, fallback) {
+        var list = $.isArray(allowed) && allowed.length ? allowed : [10, 25, 50, 100];
+        var def = typeof fallback === 'number' ? fallback : 10;
+        var parsed = parseInt(value, 10);
+        return $.inArray(parsed, list) !== -1 ? parsed : def;
+    };
+
+    /**
+     * Render the "Showing X-Y of Z ..." summary and toggle the pagination footer.
+     *
+     * @param {Object} options
+     */
+    window.eaRenderTotalCount = function (options) {
+        var opts = options || {};
+        var $container = $(opts.container);
+        var $countEl = $(opts.countEl);
+        var totalRecords = parseInt(opts.totalRecords, 10) || 0;
+        var pageLength = parseInt(opts.pageLength, 10) || 0;
+        var currentPage = Math.max(1, parseInt(opts.currentPage, 10) || 1);
+        var perPage = parseInt(opts.perPage, 10);
+        if (isNaN(perPage)) {
+            perPage = 10;
+        }
+
+        if (!totalRecords || !pageLength) {
+            if ($countEl.length) {
+                $countEl.text('');
+            }
+            if ($container.length) {
+                $container.hide();
+            }
+            return;
+        }
+
+        var text = '';
+        if (totalRecords === 1) {
+            text = (opts.showingSingle || 'Showing %d item').replace('%d', 1);
+        } else if (perPage <= 0) {
+            if (opts.showingAll) {
+                text = opts.showingAll.replace('%d', totalRecords);
+            } else {
+                text = (opts.showingRange || 'Showing %1$d–%2$d of %3$d items')
+                    .replace('%1$d', 1)
+                    .replace('%2$d', totalRecords)
+                    .replace('%3$d', totalRecords);
+            }
+        } else {
+            var start = ((currentPage - 1) * perPage) + 1;
+            var end = Math.min(totalRecords, start + pageLength - 1);
+            text = (opts.showingRange || 'Showing %1$d–%2$d of %3$d items')
+                .replace('%1$d', start)
+                .replace('%2$d', end)
+                .replace('%3$d', totalRecords);
+        }
+
+        if ($countEl.length) {
+            $countEl.text(text);
+        }
+        if ($container.length) {
+            $container.css('display', 'flex');
+        }
+    };
+
     // Auto-select text on clicking or focusing time input fields so typing replaces text starting with first number
     $(document).on('focus click', 'input.ea-mnui-time-input, input.ea-nsui-time-input, input[data-key="cancel_time"], #ea-mnui-input-time_from, #ea-mnui-input-time_to', function () {
         var input = this;

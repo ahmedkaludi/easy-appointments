@@ -9,8 +9,10 @@ $easy_ea_rating_filter = isset($feedback_data['rating_filter']) ? (int) $feedbac
 $easy_ea_search        = isset($feedback_data['search']) ? (string) $feedback_data['search'] : '';
 $easy_ea_sort_by       = isset($feedback_data['sort_by']) ? (string) $feedback_data['sort_by'] : 'id';
 $easy_ea_sort_dir      = isset($feedback_data['sort_dir']) ? (string) $feedback_data['sort_dir'] : 'DESC';
-$easy_ea_paged         = isset($feedback_data['paged']) ? (int) $feedback_data['paged'] : 1;
-$easy_ea_total_pages   = isset($feedback_data['total_pages']) ? (int) $feedback_data['total_pages'] : 1;
+$easy_ea_paged          = isset($feedback_data['paged']) ? (int) $feedback_data['paged'] : 1;
+$easy_ea_per_page       = isset($feedback_data['per_page']) ? (int) $feedback_data['per_page'] : 10;
+$easy_ea_total_pages    = isset($feedback_data['total_pages']) ? (int) $feedback_data['total_pages'] : 1;
+$easy_ea_filtered_total = isset($feedback_data['filtered_total']) ? (int) $feedback_data['filtered_total'] : count($easy_ea_rows);
 $easy_ea_is_enabled    = !empty($feedback_data['is_enabled']);
 $easy_ea_settings_url  = isset($feedback_data['settings_url']) ? $feedback_data['settings_url'] : admin_url('admin.php?page=easy_app_settings_new');
 $easy_ea_total_count   = isset($feedback_data['total_count']) ? (int) $feedback_data['total_count'] : 0;
@@ -128,6 +130,7 @@ $easy_ea_sort_url = function ($key) use ($easy_ea_base_args, $easy_ea_sort_by, $
                     <input type="hidden" name="page" value="easy_app_feedback">
                     <input type="hidden" name="sortBy" value="<?php echo esc_attr($easy_ea_sort_by); ?>">
                     <input type="hidden" name="sortDir" value="<?php echo esc_attr($easy_ea_sort_dir); ?>">
+                    <input type="hidden" name="per_page" value="<?php echo esc_attr($easy_ea_per_page); ?>">
 
                     <div class="ea-mnui-fb-filter-wrap">
                         <label for="ea-fb-rating-filter"><?php esc_html_e('Filter by Rating:', 'easy-appointments'); ?></label>
@@ -234,66 +237,92 @@ $easy_ea_sort_url = function ($key) use ($easy_ea_base_args, $easy_ea_sort_by, $
                 </div>
             </div>
 
-            <?php if ($easy_ea_total_pages > 1) : ?>
-                <div id="ea-mnui-pagination" class="ea-mnui-pagination">
-                    <?php
-                    $easy_ea_page_url = function ($p) use ($easy_ea_base_args) {
-                        return add_query_arg(array_merge($easy_ea_base_args, array('paged' => $p)), admin_url('admin.php'));
-                    };
+            <?php
+            $easy_ea_range_start = $easy_ea_filtered_total > 0 ? (($easy_ea_paged - 1) * $easy_ea_per_page) + 1 : 0;
+            $easy_ea_range_end   = $easy_ea_filtered_total > 0 ? min($easy_ea_filtered_total, $easy_ea_range_start + count($easy_ea_rows) - 1) : 0;
+            $easy_ea_count_text  = '';
+            if ($easy_ea_filtered_total === 1) {
+                /* translators: %d: total feedback entries */
+                $easy_ea_count_text = sprintf(__('Showing %d entry', 'easy-appointments'), 1);
+            } elseif ($easy_ea_filtered_total > 1) {
+                /* translators: 1: first item number, 2: last item number, 3: total feedback entries */
+                $easy_ea_count_text = sprintf(__('Showing %1$d–%2$d of %3$d entries', 'easy-appointments'), $easy_ea_range_start, $easy_ea_range_end, $easy_ea_filtered_total);
+            }
+            ?>
+            <div class="ea-mnui-pagination-container"<?php echo $easy_ea_filtered_total > 0 ? '' : ' style="display:none;"'; ?> data-paged="<?php echo esc_attr($easy_ea_paged); ?>" data-per-page="<?php echo esc_attr($easy_ea_per_page); ?>" data-total-records="<?php echo esc_attr($easy_ea_filtered_total); ?>">
+                <?php if ($easy_ea_total_pages > 1) : ?>
+                    <div id="ea-mnui-pagination" class="ea-mnui-pagination">
+                        <?php
+                        $easy_ea_page_url = function ($p) use ($easy_ea_base_args) {
+                            return add_query_arg(array_merge($easy_ea_base_args, array('paged' => $p)), admin_url('admin.php'));
+                        };
 
-                    if ($easy_ea_paged <= 1) {
-                        echo '<span class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn is-disabled" aria-disabled="true">&larr;</span>';
-                    } else {
-                        echo '<a class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn" href="' . esc_url($easy_ea_page_url($easy_ea_paged - 1)) . '" aria-label="' . esc_attr__('Previous page', 'easy-appointments') . '">&larr;</a>';
-                    }
-
-                    $easy_ea_items = array();
-                    if ($easy_ea_total_pages <= 7) {
-                        for ($easy_ea_i = 1; $easy_ea_i <= $easy_ea_total_pages; $easy_ea_i++) {
-                            $easy_ea_items[] = $easy_ea_i;
-                        }
-                    } elseif ($easy_ea_paged <= 4) {
-                        for ($easy_ea_i = 1; $easy_ea_i <= 5; $easy_ea_i++) {
-                            $easy_ea_items[] = $easy_ea_i;
-                        }
-                        $easy_ea_items[] = '...';
-                        $easy_ea_items[] = $easy_ea_total_pages;
-                    } elseif ($easy_ea_paged >= $easy_ea_total_pages - 3) {
-                        $easy_ea_items[] = 1;
-                        $easy_ea_items[] = '...';
-                        for ($easy_ea_i = $easy_ea_total_pages - 4; $easy_ea_i <= $easy_ea_total_pages; $easy_ea_i++) {
-                            $easy_ea_items[] = $easy_ea_i;
-                        }
-                    } else {
-                        $easy_ea_items[] = 1;
-                        $easy_ea_items[] = '...';
-                        for ($easy_ea_i = $easy_ea_paged - 1; $easy_ea_i <= $easy_ea_paged + 1; $easy_ea_i++) {
-                            $easy_ea_items[] = $easy_ea_i;
-                        }
-                        $easy_ea_items[] = '...';
-                        $easy_ea_items[] = $easy_ea_total_pages;
-                    }
-
-                    foreach ($easy_ea_items as $easy_ea_item) {
-                        if ($easy_ea_item === '...') {
-                            echo '<span class="ea-mnui-pagination-ellipsis">&hellip;</span>';
-                        } elseif ($easy_ea_item === $easy_ea_paged) {
-                            echo '<span class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn is-active" aria-current="page">' . esc_html($easy_ea_item) . '</span>';
+                        if ($easy_ea_paged <= 1) {
+                            echo '<span class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn is-disabled" aria-disabled="true">&larr;</span>';
                         } else {
-                            echo '<a class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn" href="' . esc_url($easy_ea_page_url($easy_ea_item)) . '">' . esc_html($easy_ea_item) . '</a>';
+                            echo '<a class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn" href="' . esc_url($easy_ea_page_url($easy_ea_paged - 1)) . '" aria-label="' . esc_attr__('Previous page', 'easy-appointments') . '">&larr;</a>';
                         }
-                    }
 
-                    if ($easy_ea_paged >= $easy_ea_total_pages) {
-                        echo '<span class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn is-disabled" aria-disabled="true">&rarr;</span>';
-                    } else {
-                        echo '<a class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn" href="' . esc_url($easy_ea_page_url($easy_ea_paged + 1)) . '" aria-label="' . esc_attr__('Next page', 'easy-appointments') . '">&rarr;</a>';
-                    }
-                    ?>
+                        $easy_ea_items = array();
+                        if ($easy_ea_total_pages <= 7) {
+                            for ($easy_ea_i = 1; $easy_ea_i <= $easy_ea_total_pages; $easy_ea_i++) {
+                                $easy_ea_items[] = $easy_ea_i;
+                            }
+                        } elseif ($easy_ea_paged <= 4) {
+                            for ($easy_ea_i = 1; $easy_ea_i <= 5; $easy_ea_i++) {
+                                $easy_ea_items[] = $easy_ea_i;
+                            }
+                            $easy_ea_items[] = '...';
+                            $easy_ea_items[] = $easy_ea_total_pages;
+                        } elseif ($easy_ea_paged >= $easy_ea_total_pages - 3) {
+                            $easy_ea_items[] = 1;
+                            $easy_ea_items[] = '...';
+                            for ($easy_ea_i = $easy_ea_total_pages - 4; $easy_ea_i <= $easy_ea_total_pages; $easy_ea_i++) {
+                                $easy_ea_items[] = $easy_ea_i;
+                            }
+                        } else {
+                            $easy_ea_items[] = 1;
+                            $easy_ea_items[] = '...';
+                            for ($easy_ea_i = $easy_ea_paged - 1; $easy_ea_i <= $easy_ea_paged + 1; $easy_ea_i++) {
+                                $easy_ea_items[] = $easy_ea_i;
+                            }
+                            $easy_ea_items[] = '...';
+                            $easy_ea_items[] = $easy_ea_total_pages;
+                        }
+
+                        foreach ($easy_ea_items as $easy_ea_item) {
+                            if ($easy_ea_item === '...') {
+                                echo '<span class="ea-mnui-pagination-ellipsis">&hellip;</span>';
+                            } elseif ($easy_ea_item === $easy_ea_paged) {
+                                echo '<span class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn is-active" aria-current="page">' . esc_html($easy_ea_item) . '</span>';
+                            } else {
+                                echo '<a class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn" href="' . esc_url($easy_ea_page_url($easy_ea_item)) . '">' . esc_html($easy_ea_item) . '</a>';
+                            }
+                        }
+
+                        if ($easy_ea_paged >= $easy_ea_total_pages) {
+                            echo '<span class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn is-disabled" aria-disabled="true">&rarr;</span>';
+                        } else {
+                            echo '<a class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn" href="' . esc_url($easy_ea_page_url($easy_ea_paged + 1)) . '" aria-label="' . esc_attr__('Next page', 'easy-appointments') . '">&rarr;</a>';
+                        }
+                        ?>
+                    </div>
+                <?php else : ?>
+                    <div id="ea-mnui-pagination" class="ea-mnui-pagination"></div>
+                <?php endif; ?>
+                <div class="ea-mnui-pagination-right">
+                    <span id="ea-mnui-total-count" class="ea-mnui-total-count"><?php echo esc_html($easy_ea_count_text); ?></span>
+                    <div class="ea-mnui-per-page">
+                        <label for="ea-mnui-per-page-select"><?php esc_html_e('Per page:', 'easy-appointments'); ?></label>
+                        <select id="ea-mnui-per-page-select">
+                            <option value="10" <?php selected($easy_ea_per_page, 10); ?>>10</option>
+                            <option value="25" <?php selected($easy_ea_per_page, 25); ?>>25</option>
+                            <option value="50" <?php selected($easy_ea_per_page, 50); ?>>50</option>
+                            <option value="100" <?php selected($easy_ea_per_page, 100); ?>>100</option>
+                        </select>
+                    </div>
                 </div>
-            <?php else : ?>
-                <div id="ea-mnui-pagination" class="ea-mnui-pagination"></div>
-            <?php endif; ?>
+            </div>
         </div>
     </div>
 

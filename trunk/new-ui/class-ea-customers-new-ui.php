@@ -238,6 +238,10 @@ class EA_Customers_New_UI
                 'deleteAll'              => esc_html__('Delete All Customers', 'easy-appointments'),
                 'deleteCustomer'         => esc_html__('Delete Customer', 'easy-appointments'),
                 'deleteCustomers'        => esc_html__('Delete Customers', 'easy-appointments'),
+                /* translators: 1: first item number, 2: last item number, 3: total customers count */
+                'showingRange'           => esc_html__('Showing %1$d–%2$d of %3$d customers', 'easy-appointments'),
+                /* translators: %d: total customers count */
+                'showingSingle'          => esc_html__('Showing %d customer', 'easy-appointments'),
             ),
         );
     }

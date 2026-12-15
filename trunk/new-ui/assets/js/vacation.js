@@ -12,9 +12,15 @@
     // ---------------------------------------------------------------
     // State
     // ---------------------------------------------------------------
+    var ALLOWED_PER_PAGE = [10, 25, 50, 100];
+    var storedPerPage = window.localStorage.getItem('ea-mnui-vacation-per-page');
     var vacations = (cfg.cache && cfg.cache.vacations) ? cfg.cache.vacations.slice() : [];
     var workers = (cfg.cache && cfg.cache.workers) ? cfg.cache.workers : [];
     var searchTerm = '';
+    var currentPage = 1;
+    var perPage = typeof window.eaNormalizePerPage === 'function'
+        ? window.eaNormalizePerPage(storedPerPage, ALLOWED_PER_PAGE, 10)
+        : 10;
     var editingId = null;
     var formWorkerIds = [];
     var formDates = [];
@@ -231,6 +237,49 @@
         return '<div class="ea-mnui-tag-group">' + html + '</div>';
     }
 
+    function renderPagination(totalPages) {
+        if (typeof window.eaRenderPagination === 'function') {
+            window.eaRenderPagination('#ea-mnui-pagination', {
+                currentPage: currentPage,
+                totalPages: totalPages,
+                btnClass: 'ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn',
+                ellipsisClass: 'ea-mnui-pagination-ellipsis'
+            });
+            return;
+        }
+
+        var $pag = $('#ea-mnui-pagination');
+        $pag.empty();
+
+        if (totalPages <= 1) {
+            return;
+        }
+
+        var isPrevDisabled = currentPage <= 1;
+        $pag.append('<button type="button" class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn' + (isPrevDisabled ? ' is-disabled' : '') + '" data-page="' + (currentPage - 1) + '"' + (isPrevDisabled ? ' disabled' : '') + '>&larr;</button>');
+        for (var i = 1; i <= totalPages; i++) {
+            var isActive = i === currentPage;
+            $pag.append('<button type="button" class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn' + (isActive ? ' is-active' : '') + '" data-page="' + i + '"' + (isActive ? ' disabled' : '') + '>' + i + '</button>');
+        }
+        var isNextDisabled = currentPage >= totalPages;
+        $pag.append('<button type="button" class="ea-mnui-btn ea-mnui-btn-ghost ea-mnui-page-btn' + (isNextDisabled ? ' is-disabled' : '') + '" data-page="' + (currentPage + 1) + '"' + (isNextDisabled ? ' disabled' : '') + '>&rarr;</button>');
+    }
+
+    function renderTotalCount(totalCount, pageLength) {
+        if (typeof window.eaRenderTotalCount === 'function') {
+            window.eaRenderTotalCount({
+                container: '.ea-mnui-pagination-container',
+                countEl: '#ea-mnui-total-count',
+                currentPage: currentPage,
+                perPage: perPage,
+                pageLength: pageLength,
+                totalRecords: totalCount,
+                showingSingle: i18n.showingSingle || 'Showing %d vacation',
+                showingRange: i18n.showingRange || 'Showing %1$d–%2$d of %3$d vacations'
+            });
+        }
+    }
+
     function renderRows() {
         var list = filteredVacations();
         var $rows = $('#ea-mnui-rows');
@@ -238,12 +287,25 @@
 
         if (!list.length) {
             $('#ea-mnui-empty').show();
+            $('#ea-mnui-pagination').empty();
+            renderTotalCount(0, 0);
             updateSelectionUi();
             return;
         }
         $('#ea-mnui-empty').hide();
 
-        list.forEach(function (vac) {
+        var totalPages = Math.max(1, Math.ceil(list.length / perPage));
+        if (currentPage > totalPages) {
+            currentPage = totalPages;
+        }
+        if (currentPage < 1) {
+            currentPage = 1;
+        }
+
+        var startIndex = (currentPage - 1) * perPage;
+        var pageItems = list.slice(startIndex, startIndex + perPage);
+
+        pageItems.forEach(function (vac) {
             var $tr = $('<tr class="ea-mnui-row"></tr>').attr('data-id', vac.id);
 
             $tr.append(
@@ -268,6 +330,8 @@
             $rows.append($tr);
         });
 
+        renderPagination(totalPages);
+        renderTotalCount(list.length, pageItems.length);
         updateSelectionUi();
     }
 
@@ -562,6 +626,7 @@
     // Events
     // ---------------------------------------------------------------
     $(function () {
+        $('#ea-mnui-per-page-select').val(String(perPage));
         renderRows();
 
         // Datepicker for adding individual vacation dates.
@@ -668,6 +733,25 @@
 
         $('#ea-mnui-search').on('input', function () {
             searchTerm = $.trim($(this).val());
+            currentPage = 1;
+            renderRows();
+        });
+
+        $(document).on('click', '.ea-mnui-page-btn', function (e) {
+            e.preventDefault();
+            var page = parseInt($(this).data('page'), 10);
+            if (page && page !== currentPage) {
+                currentPage = page;
+                renderRows();
+            }
+        });
+
+        $('#ea-mnui-per-page-select').on('change', function () {
+            perPage = typeof window.eaNormalizePerPage === 'function'
+                ? window.eaNormalizePerPage($(this).val(), ALLOWED_PER_PAGE, 10)
+                : 10;
+            window.localStorage.setItem('ea-mnui-vacation-per-page', perPage);
+            currentPage = 1;
             renderRows();
         });
 

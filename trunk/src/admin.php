@@ -1140,6 +1140,10 @@ class EAAdminPanel
                 'deletedSuccess'        => esc_html__('Feedback deleted successfully.', 'easy-appointments'),
                 'genericError'          => esc_html__('Something went wrong. Please try again.', 'easy-appointments'),
                 'noResults'             => esc_html__('No customer feedback found.', 'easy-appointments'),
+                /* translators: 1: first item number, 2: last item number, 3: total feedback entries */
+                'showingRange'          => esc_html__('Showing %1$d–%2$d of %3$d entries', 'easy-appointments'),
+                /* translators: %d: total feedback entries */
+                'showingSingle'         => esc_html__('Showing %d entry', 'easy-appointments'),
             ),
         ));
     }
@@ -1206,9 +1210,14 @@ class EAAdminPanel
         $sort_dir = (isset($_GET['sortDir']) && strtoupper(sanitize_text_field(wp_unslash($_GET['sortDir']))) === 'ASC') ? 'ASC' : 'DESC';
 
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        $paged    = isset($_GET['paged']) ? max(1, absint(wp_unslash($_GET['paged']))) : 1;
-        $per_page = 20;
-        $offset   = ($paged - 1) * $per_page;
+        $paged            = isset($_GET['paged']) ? max(1, absint(wp_unslash($_GET['paged']))) : 1;
+        $allowed_per_page = array(10, 25, 50, 100);
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $per_page         = isset($_GET['per_page']) ? absint(wp_unslash($_GET['per_page'])) : 10;
+        if (!in_array($per_page, $allowed_per_page, true)) {
+            $per_page = 10;
+        }
+        $offset = ($paged - 1) * $per_page;
 
         // Stats summary
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -1261,23 +1270,26 @@ class EAAdminPanel
         $settings_slug = (class_exists('EA_UI_Switcher') && EA_UI_Switcher::is_new_ui()) ? 'easy_app_settings_new' : 'easy_app_settings';
 
         return array(
-            'rows'          => is_array($rows) ? $rows : array(),
-            'rating_filter' => $rating_filter,
-            'search'        => $search,
-            'sort_by'       => $sort_by,
-            'sort_dir'      => $sort_dir,
-            'paged'         => $paged,
-            'total_pages'   => $total_pages,
-            'is_enabled'    => $is_enabled,
-            'settings_url'  => admin_url('admin.php?page=' . $settings_slug),
-            'total_count'   => (int) ($stats ? $stats->total_count : 0),
-            'avg_rating'    => number_format((float) ($stats ? $stats->avg_rating : 0), 1),
-            'base_args'     => array(
-                'page'    => 'easy_app_feedback',
-                'rating'  => $rating_filter,
-                's'       => $search,
-                'sortBy'  => $sort_by,
-                'sortDir' => $sort_dir,
+            'rows'           => is_array($rows) ? $rows : array(),
+            'rating_filter'  => $rating_filter,
+            'search'         => $search,
+            'sort_by'        => $sort_by,
+            'sort_dir'       => $sort_dir,
+            'paged'          => $paged,
+            'per_page'       => $per_page,
+            'total_pages'    => $total_pages,
+            'filtered_total' => $filtered_total,
+            'is_enabled'     => $is_enabled,
+            'settings_url'   => admin_url('admin.php?page=' . $settings_slug),
+            'total_count'    => (int) ($stats ? $stats->total_count : 0),
+            'avg_rating'     => number_format((float) ($stats ? $stats->avg_rating : 0), 1),
+            'base_args'      => array(
+                'page'     => 'easy_app_feedback',
+                'rating'   => $rating_filter,
+                's'        => $search,
+                'sortBy'   => $sort_by,
+                'sortDir'  => $sort_dir,
+                'per_page' => $per_page,
             ),
         );
     }
