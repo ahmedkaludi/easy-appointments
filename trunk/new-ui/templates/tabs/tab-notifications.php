@@ -436,4 +436,62 @@ if ( ! defined( 'WPINC' ) ) {
                             </div>
                         </div>
                     </div>
+
+                    <?php
+                    $ea_nsui_current_user = function_exists('wp_get_current_user') ? wp_get_current_user() : null;
+                    $ea_nsui_default_test_email = ($ea_nsui_current_user && !empty($ea_nsui_current_user->user_email))
+                        ? $ea_nsui_current_user->user_email
+                        : get_option('admin_email', '');
+                    ?>
+                    <div class="ea-nsui-panel-head ea-nsui-panel-head-sub">
+                        <h3><?php esc_html_e('Send Test Email', 'easy-appointments'); ?></h3>
+                        <p><?php esc_html_e('Send a test email using the selected template and subject above (including unsaved edits) populated with sample booking tags.', 'easy-appointments'); ?></p>
+                    </div>
+
+                    <div class="ea-nsui-card" id="ea-nsui-test-notif-card">
+                        <div class="ea-nsui-row">
+                            <div class="ea-nsui-row-label">
+                                <span class="ea-nsui-row-title"><?php esc_html_e('Template Type', 'easy-appointments'); ?></span>
+                                <small class="ea-nsui-row-hint"><?php esc_html_e('Choose whether to preview the Visitor or Admin template.', 'easy-appointments'); ?></small>
+                            </div>
+                            <div class="ea-nsui-row-control">
+                                <select id="ea-nsui-test-notif-recipient-type" class="ea-nsui-select">
+                                    <option value="visitor"><?php esc_html_e('Visitor / Customer', 'easy-appointments'); ?></option>
+                                    <option value="admin"><?php esc_html_e('Admin', 'easy-appointments'); ?></option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="ea-nsui-row">
+                            <div class="ea-nsui-row-label">
+                                <span class="ea-nsui-row-title"><?php esc_html_e('Status Template', 'easy-appointments'); ?></span>
+                                <small class="ea-nsui-row-hint"><?php esc_html_e('Select which status template and subject line to test.', 'easy-appointments'); ?></small>
+                            </div>
+                            <div class="ea-nsui-row-control">
+                                <select id="ea-nsui-test-notif-status" class="ea-nsui-select">
+                                    <option value="pending"><?php esc_html_e('Pending', 'easy-appointments'); ?></option>
+                                    <option value="reservation"><?php esc_html_e('Reservation', 'easy-appointments'); ?></option>
+                                    <option value="confirmed"><?php esc_html_e('Confirmed', 'easy-appointments'); ?></option>
+                                    <option value="canceled"><?php esc_html_e('Cancelled', 'easy-appointments'); ?></option>
+                                    <option value="abandoned"><?php esc_html_e('Abandoned', 'easy-appointments'); ?></option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="ea-nsui-row ea-nsui-row-last">
+                            <div class="ea-nsui-row-label">
+                                <span class="ea-nsui-row-title"><?php esc_html_e('Recipient Email', 'easy-appointments'); ?></span>
+                                <small class="ea-nsui-row-hint"><?php esc_html_e('Where the test notification email will be delivered.', 'easy-appointments'); ?></small>
+                            </div>
+                            <div class="ea-nsui-row-control ea-nsui-row-control-stack">
+                                <div class="ea-nsui-test-notif-controls">
+                                    <input type="email" id="ea-nsui-test-notif-email" class="ea-nsui-input" value="<?php echo esc_attr($ea_nsui_default_test_email); ?>" placeholder="email@example.com">
+                                    <button type="button" id="ea-nsui-btn-send-test-notif" class="ea-nsui-btn ea-nsui-btn-primary">
+                                        <?php esc_html_e('Send Test Email', 'easy-appointments'); ?>
+                                    </button>
+                                </div>
+                                <div id="ea-nsui-test-notif-status-msg" class="ea-nsui-test-notif-status" aria-live="polite"></div>
+                            </div>
+                        </div>
+                    </div>
                 </section>

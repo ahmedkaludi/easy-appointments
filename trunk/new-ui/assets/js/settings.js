@@ -2060,6 +2060,122 @@
                 $(document).on('input change', '#ea-nsui-slot-fill-color-input, #ea-nsui-slot-fill-color-picker', updateSlotFillPreview);
                 updateSlotFillPreview();
             })();
+
+            /**
+             * ---------- Notifications: Send Test Email ----------
+             */
+            (function () {
+                var $notifPanel = $app.find('.ea-nsui-panel[data-panel="notifications"]');
+                var $sendBtn = $('#ea-nsui-btn-send-test-notif');
+                if (!$notifPanel.length || !$sendBtn.length) {
+                    return;
+                }
+
+                var $emailInput = $('#ea-nsui-test-notif-email');
+                var $typeSelect = $('#ea-nsui-test-notif-recipient-type');
+                var $statusSelect = $('#ea-nsui-test-notif-status');
+                var $statusMsg = $('#ea-nsui-test-notif-status-msg');
+
+                function getEditorOrTextareaVal(editorId) {
+                    if (typeof tinymce !== 'undefined' && tinymce.get(editorId)) {
+                        return tinymce.get(editorId).getContent();
+                    }
+                    return $('#' + editorId).val() || '';
+                }
+
+                function getLiveTemplateBody(recipientType, status) {
+                    var editorId = (recipientType === 'admin')
+                        ? ('mail-admin-' + status)
+                        : ('mail-' + status);
+                    var content = getEditorOrTextareaVal(editorId);
+
+                    // Mirror EAMail fallback: blank non-pending admin status falls back to mail-admin-pending.
+                    if (recipientType === 'admin' && status !== 'pending' && !$.trim($('<div>').html(content).text())) {
+                        content = getEditorOrTextareaVal('mail-admin-pending');
+                    }
+
+                    return content;
+                }
+
+                function getLiveSubject(recipientType, status) {
+                    var useStatusSubjects = $notifPanel.find('input[data-key="enable_status_subjects"]').is(':checked');
+                    if (useStatusSubjects) {
+                        var statusSlug = (status === 'canceled') ? 'cancelled' : status;
+                        var statusKey = statusSlug + '_subject_' + recipientType;
+                        var statusVal = $.trim($notifPanel.find('input[data-key="' + statusKey + '"]').val() || '');
+                        if (statusVal) {
+                            return statusVal;
+                        }
+                    }
+
+                    var generalKey = (recipientType === 'admin')
+                        ? 'pending.subject.email'
+                        : 'pending.subject.visitor.email';
+                    return $.trim($notifPanel.find('input[data-key="' + generalKey + '"]').val() || '');
+                }
+
+                function setTestStatus(message, stateClass) {
+                    $statusMsg
+                        .removeClass('is-success is-error is-sending')
+                        .addClass(stateClass || '')
+                        .text(message || '');
+                }
+
+                $sendBtn.on('click', function () {
+                    var recipient = $.trim($emailInput.val() || '');
+                    var emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+                    if (!recipient || !emailRegex.test(recipient)) {
+                        setTestStatus(i18n.testNotifInvalidEmail || 'Please enter a valid recipient email address.', 'is-error');
+                        $emailInput.focus();
+                        return;
+                    }
+
+                    var recipientType = $typeSelect.val() || 'visitor';
+                    var status = $statusSelect.val() || 'pending';
+                    var fromEmail = $.trim($notifPanel.find('input[data-key="send.from.email"]').val() || '');
+                    var replyToKey = (recipientType === 'admin') ? 'admin_reply_to_address' : 'visitor_reply_to_address';
+                    var replyTo = $.trim($notifPanel.find('input[data-key="' + replyToKey + '"]').val() || '');
+
+                    $sendBtn.prop('disabled', true);
+                    setTestStatus(i18n.testNotifSending || 'Sending test email…', 'is-sending');
+
+                    $.ajax({
+                        url: eaNewSettingsUI.ajaxUrl,
+                        method: 'POST',
+                        dataType: 'json',
+                        data: {
+                            action: 'ea_nsui_send_test_notification',
+                            nonce: eaNewSettingsUI.nonce,
+                            recipient: recipient,
+                            recipient_type: recipientType,
+                            status: status,
+                            subject: getLiveSubject(recipientType, status),
+                            body: getLiveTemplateBody(recipientType, status),
+                            from_email: fromEmail,
+                            reply_to: replyTo
+                        }
+                    }).done(function (res) {
+                        if (res && res.success) {
+                            var okMsg = (res.data && res.data.message) ? res.data.message : (i18n.testNotifSent || 'Test email sent successfully.');
+                            setTestStatus(okMsg, 'is-success');
+                            showNotice(okMsg, 'success');
+                        } else {
+                            var errMsg = (res && res.data && res.data.message) ? res.data.message : (i18n.testNotifFailed || 'Failed to send test email.');
+                            setTestStatus(errMsg, 'is-error');
+                            showNotice(errMsg, 'error');
+                        }
+                    }).fail(function (xhr) {
+                        var errMsg = (xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message)
+                            ? xhr.responseJSON.data.message
+                            : (i18n.testNotifFailed || 'Failed to send test email.');
+                        setTestStatus(errMsg, 'is-error');
+                        showNotice(errMsg, 'error');
+                    }).always(function () {
+                        $sendBtn.prop('disabled', false);
+                    });
+                });
+            })();
         })();
     });
 })(jQuery);

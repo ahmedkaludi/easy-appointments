@@ -232,6 +232,7 @@ class EA_Settings_New_UI
         add_action('wp_ajax_ea_nsui_activate_license', array(__CLASS__, 'ajax_activate_license'));
         add_action('wp_ajax_ea_nsui_deactivate_license', array(__CLASS__, 'ajax_deactivate_license'));
         add_action('wp_ajax_ea_nsui_detect_theme_colors', array(__CLASS__, 'ajax_detect_theme_colors'));
+        add_action('wp_ajax_ea_nsui_send_test_notification', array(__CLASS__, 'ajax_send_test_notification'));
     }
 
     /**
@@ -565,6 +566,10 @@ class EA_Settings_New_UI
                 'enterEmail'        => esc_html__('Please enter an email address first.', 'easy-appointments'),
                 'sending'           => esc_html__('Sending…', 'easy-appointments'),
                 'testEmailFailed'   => esc_html__('Failed to send test email.', 'easy-appointments'),
+                'testNotifSending'  => esc_html__('Sending test email…', 'easy-appointments'),
+                'testNotifInvalidEmail' => esc_html__('Please enter a valid recipient email address.', 'easy-appointments'),
+                'testNotifSent'     => esc_html__('Test email sent successfully.', 'easy-appointments'),
+                'testNotifFailed'   => esc_html__('Failed to send test email.', 'easy-appointments'),
                 'resetting'         => esc_html__('Resetting…', 'easy-appointments'),
                 'resetFailed'       => esc_html__('Failed to reset plugin.', 'easy-appointments'),
                 'loadErrorLogsFailed' => esc_html__('Failed to load error logs.', 'easy-appointments'),
@@ -818,6 +823,310 @@ class EA_Settings_New_UI
         $detected = self::detect_theme_colors();
 
         wp_send_json_success($detected);
+    }
+
+    /**
+     * AJAX handler: send a test notification email using the chosen
+     * recipient type, status template/subject (including unsaved edits),
+     * and sample appointment tag values.
+     */
+    public static function ajax_send_test_notification()
+    {
+        check_ajax_referer(self::NONCE_ACTION, 'nonce');
+
+        $capability = apply_filters(
+            'easy-appointments-user-menu-capabilities',
+            'manage_options',
+            'easy_app_settings_new'
+        );
+
+        if (!current_user_can($capability)) {
+            wp_send_json_error(array(
+                'message' => esc_html__('You do not have permission to do this.', 'easy-appointments'),
+            ), 403);
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified via check_ajax_referer above.
+        $recipient = isset($_POST['recipient']) ? sanitize_email(wp_unslash($_POST['recipient'])) : '';
+        if (empty($recipient) || !is_email($recipient)) {
+            wp_send_json_error(array(
+                'message' => esc_html__('Please enter a valid recipient email address.', 'easy-appointments'),
+            ), 400);
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $recipient_type = isset($_POST['recipient_type']) ? sanitize_key(wp_unslash($_POST['recipient_type'])) : 'visitor';
+        if (!in_array($recipient_type, array('visitor', 'admin'), true)) {
+            $recipient_type = 'visitor';
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $status = isset($_POST['status']) ? sanitize_key(wp_unslash($_POST['status'])) : 'pending';
+        $allowed_statuses = array('pending', 'reservation', 'confirmed', 'canceled', 'abandoned');
+        if (!in_array($status, $allowed_statuses, true)) {
+            $status = 'pending';
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $raw_subject = isset($_POST['subject']) ? sanitize_text_field(wp_unslash($_POST['subject'])) : '';
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized immediately with wp_kses_post.
+        $raw_body = isset($_POST['body']) ? wp_kses_post(wp_unslash($_POST['body'])) : '';
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $from_email = isset($_POST['from_email']) ? sanitize_text_field(wp_unslash($_POST['from_email'])) : '';
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $reply_to = isset($_POST['reply_to']) ? sanitize_text_field(wp_unslash($_POST['reply_to'])) : '';
+
+        global $easy_ea_app;
+        $options_service = null;
+        $mail_service    = null;
+        if ($easy_ea_app instanceof EasyAppointment) {
+            try {
+                $container       = $easy_ea_app->get_container();
+                $options_service = $container['options'];
+                $mail_service    = $container['mail'];
+            } catch (RuntimeException $e) {
+                $options_service = null;
+                $mail_service    = null;
+            }
+        }
+
+        $get_opt = function ($key, $default = '') use ($options_service) {
+            if ($options_service && method_exists($options_service, 'get_option_value')) {
+                return $options_service->get_option_value($key, $default);
+            }
+            return $default;
+        };
+
+        if ('' === $from_email) {
+            $from_email = (string) $get_opt('send.from.email', '');
+        }
+        if ('' === $reply_to) {
+            $reply_key = ('admin' === $recipient_type) ? 'admin_reply_to_address' : 'visitor_reply_to_address';
+            $reply_to  = (string) $get_opt($reply_key, '');
+        }
+
+        $params = self::build_test_notification_params($status);
+
+        // Resolve subject fallback if the submitted subject input is blank.
+        $subject_template = trim($raw_subject);
+        if ('' === $subject_template) {
+            $default_subject_key = ('admin' === $recipient_type) ? 'pending.subject.email' : 'pending.subject.visitor.email';
+            $fallback_subject    = ('admin' === $recipient_type) ? 'Notification : #id#' : 'Reservation : #id#';
+            $subject_template    = (string) $get_opt($default_subject_key, $fallback_subject);
+
+            if ('1' === (string) $get_opt('enable_status_subjects', '0')) {
+                $status_slug      = ('canceled' === $status) ? 'cancelled' : $status;
+                $status_subj_key  = $status_slug . '_subject_' . $recipient_type;
+                $status_subj_val  = (string) $get_opt($status_subj_key, '');
+                if ('' !== trim($status_subj_val)) {
+                    $subject_template = $status_subj_val;
+                }
+            }
+        }
+        if ('' === trim($subject_template)) {
+            $subject_template = ('admin' === $recipient_type) ? 'Notification : #id#' : 'Reservation : #id#';
+        }
+
+        // Resolve body fallback mirroring EAMail behavior.
+        $body_template = $raw_body;
+        if ('' === trim(wp_strip_all_tags($body_template))) {
+            if ('admin' === $recipient_type) {
+                if ('pending' !== $status) {
+                    $body_template = (string) $get_opt('mail.admin.pending', '');
+                }
+                if ('' === trim(wp_strip_all_tags($body_template)) && $mail_service && method_exists($mail_service, 'get_default_admin_template')) {
+                    $body_template = $mail_service->get_default_admin_template();
+                }
+            } else {
+                $saved_body = (string) $get_opt('mail.' . $status, '');
+                if ('' !== trim(wp_strip_all_tags($saved_body))) {
+                    $body_template = $saved_body;
+                } elseif ('abandoned' === $status && $mail_service && method_exists($mail_service, 'get_default_admin_template')) {
+                    $body_template = str_replace(
+                        array(
+                            '<p style="font-weight: bold">- #link_confirm#</p>',
+                            '<p style="font-weight: bold">- #link_cancel#</p>',
+                        ),
+                        '',
+                        $mail_service->get_default_admin_template()
+                    );
+                }
+            }
+        }
+
+        if ('' === trim(wp_strip_all_tags($body_template))) {
+            $body_template = '<p>' . esc_html__('Sample appointment notification for #service_name# on #date# at #start# with #worker_name# (#location_name#).', 'easy-appointments') . '</p>';
+        }
+
+        if (false === strpos($body_template, '<html')) {
+            $locale_lang   = substr(get_locale(), 0, 2);
+            $body_template = '<!DOCTYPE HTML><html lang="' . esc_attr($locale_lang) . '"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"></head><body>' . $body_template . '</body></html>';
+        }
+
+        $subject = '[Test] ' . str_replace(array_keys($params), array_values($params), $subject_template);
+        $body    = str_replace(array_keys($params), array_values($params), $body_template);
+
+        $headers    = array('Content-Type: text/html; charset=UTF-8');
+        $clean_from = trim(str_replace(array("\r", "\n"), '', $from_email));
+        if ('' !== $clean_from) {
+            $headers[] = 'From: ' . $clean_from;
+        }
+        $clean_reply = trim(str_replace(array("\r", "\n"), '', $reply_to));
+        if ('' !== $clean_reply) {
+            $headers[] = 'Reply-To: ' . $clean_reply;
+        }
+
+        $mail_error_message = '';
+        $capture_mail_error = function ($wp_error) use (&$mail_error_message) {
+            if (is_wp_error($wp_error)) {
+                $mail_error_message = $wp_error->get_error_message();
+            }
+        };
+
+        add_action('wp_mail_failed', $capture_mail_error);
+        $sent = wp_mail($recipient, $subject, $body, $headers);
+        remove_action('wp_mail_failed', $capture_mail_error);
+
+        if (!$sent) {
+            $err_msg = !empty($mail_error_message)
+                ? sprintf(
+                    /* translators: %s: mail error detail */
+                    esc_html__('Failed to send test email: %s', 'easy-appointments'),
+                    $mail_error_message
+                )
+                : esc_html__('Failed to send test email. Please check your WordPress mail/SMTP configuration.', 'easy-appointments');
+
+            wp_send_json_error(array('message' => $err_msg), 500);
+        }
+
+        wp_send_json_success(array(
+            'message' => sprintf(
+                /* translators: 1: recipient email address, 2: template type, 3: appointment status */
+                esc_html__('Test email sent to %1$s (%2$s — %3$s).', 'easy-appointments'),
+                $recipient,
+                ('admin' === $recipient_type) ? esc_html__('Admin', 'easy-appointments') : esc_html__('Visitor', 'easy-appointments'),
+                ucfirst($status)
+            ),
+        ));
+    }
+
+    /**
+     * Build sample placeholder tags for test notification emails.
+     *
+     * @param string $status Appointment status key.
+     * @return array<string, string>
+     */
+    protected static function build_test_notification_params($status)
+    {
+        global $wpdb, $easy_ea_app;
+
+        $time_format = get_option('time_format', 'H:i');
+        $date_format = get_option('date_format', 'F j, Y');
+        if (empty($time_format)) {
+            $time_format = 'H:i';
+        }
+
+        $sample_ts = strtotime('+2 days 10:00:00');
+        $end_ts    = strtotime('+2 days 11:00:00');
+
+        $status_label = ucfirst($status);
+        $service_row  = null;
+        $worker_row   = null;
+        $location_row = null;
+        $meta_fields  = array();
+
+        if ($easy_ea_app instanceof EasyAppointment) {
+            try {
+                $container = $easy_ea_app->get_container();
+                if (isset($container['logic']) && method_exists($container['logic'], 'get_status_translation')) {
+                    $status_label = $container['logic']->get_status_translation($status);
+                }
+            } catch (RuntimeException $e) {
+                // Keep ucfirst fallback.
+            }
+        }
+
+        $services_table  = $wpdb->prefix . 'ea_services';
+        $staff_table     = $wpdb->prefix . 'ea_staff';
+        $locations_table = $wpdb->prefix . 'ea_locations';
+        $meta_table      = $wpdb->prefix . 'ea_meta_fields';
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Reading one sample row for test email preview.
+        $service_row  = $wpdb->get_row("SELECT name, duration, price, description FROM {$services_table} ORDER BY id ASC LIMIT 1");
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Reading one sample row for test email preview.
+        $worker_row   = $wpdb->get_row("SELECT name, email, phone, description FROM {$staff_table} ORDER BY id ASC LIMIT 1");
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Reading one sample row for test email preview.
+        $location_row = $wpdb->get_row("SELECT name, address, location FROM {$locations_table} ORDER BY id ASC LIMIT 1");
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Reading custom field definitions for test email tags.
+        $meta_fields  = $wpdb->get_results("SELECT slug, label, type FROM {$meta_table} ORDER BY position ASC");
+
+        $service_price = ($service_row && isset($service_row->price) && '' !== (string) $service_row->price) ? (string) $service_row->price : '50.00';
+
+        $confirm_url = home_url('/?ea-test-action=confirm');
+        $cancel_url  = home_url('/?ea-test-action=cancel');
+
+        $params = array(
+            '#id#'                  => '1042',
+            '#date#'                => date_i18n($date_format, $sample_ts),
+            '#start#'               => date_i18n($time_format, $sample_ts),
+            '#end#'                 => date_i18n($time_format, $end_ts),
+            '#status#'              => $status_label,
+            '#created#'             => date_i18n($date_format . ' ' . $time_format),
+            '#price#'               => $service_price,
+            '#ip#'                  => '127.0.0.1',
+            '#service_name#'        => ($service_row && !empty($service_row->name)) ? $service_row->name : esc_html__('Sample Consultation', 'easy-appointments'),
+            '#service_duration#'    => ($service_row && !empty($service_row->duration)) ? (string) $service_row->duration : '60',
+            '#service_description#' => ($service_row && !empty($service_row->description)) ? $service_row->description : esc_html__('Standard 60-minute appointment', 'easy-appointments'),
+            '#service_price#'       => $service_price,
+            '#worker_name#'         => ($worker_row && !empty($worker_row->name)) ? $worker_row->name : 'Alex Morgan',
+            '#worker_email#'        => ($worker_row && !empty($worker_row->email)) ? $worker_row->email : 'staff@example.com',
+            '#worker_phone#'        => ($worker_row && !empty($worker_row->phone)) ? $worker_row->phone : '+1 555-0100',
+            '#worker_description#'  => ($worker_row && !empty($worker_row->description)) ? $worker_row->description : esc_html__('Senior Specialist', 'easy-appointments'),
+            '#location_name#'       => ($location_row && !empty($location_row->name)) ? $location_row->name : esc_html__('Main Office', 'easy-appointments'),
+            '#location_address#'    => ($location_row && !empty($location_row->address)) ? $location_row->address : '123 Main Street',
+            '#location_location#'   => ($location_row && !empty($location_row->location)) ? $location_row->location : 'Suite 200',
+            '#name#'                => 'Jane Doe',
+            '#email#'               => 'jane.doe@example.com',
+            '#e-mail#'              => 'jane.doe@example.com',
+            '#phone#'               => '+1 555-0199',
+            '#description#'         => esc_html__('Sample booking note for test email.', 'easy-appointments'),
+            '#url_confirm#'         => ('abandoned' === $status) ? '' : $confirm_url,
+            '#url_cancel#'          => ('abandoned' === $status) ? '' : $cancel_url,
+            '#link_confirm#'        => ('abandoned' === $status) ? '' : '<a href="' . esc_url($confirm_url) . '" target="_blank">' . esc_html__('Confirm appointment', 'easy-appointments') . '</a>',
+            '#link_cancel#'         => ('abandoned' === $status) ? '' : '<a href="' . esc_url($cancel_url) . '" target="_blank">' . esc_html__('Cancel appointment', 'easy-appointments') . '</a>',
+        );
+
+        if (is_array($meta_fields)) {
+            foreach ($meta_fields as $field) {
+                if (empty($field->slug)) {
+                    continue;
+                }
+                $slug = (string) $field->slug;
+                $tag  = '#' . $slug . '#';
+                if (!isset($params[$tag])) {
+                    $label = !empty($field->label) ? $field->label : $slug;
+                    if (isset($field->type) && 'EMAIL' === strtoupper((string) $field->type)) {
+                        $sample_val = 'jane.doe@example.com';
+                    } elseif (isset($field->type) && 'PHONE' === strtoupper((string) $field->type)) {
+                        $sample_val = '+1 555-0199';
+                    } else {
+                        $sample_val = sprintf(
+                            /* translators: %s: custom field label */
+                            esc_html__('Sample %s', 'easy-appointments'),
+                            $label
+                        );
+                    }
+                    $params[$tag] = $sample_val;
+                    if (false !== strpos($slug, '-')) {
+                        $params['#' . str_replace('-', '_', $slug) . '#'] = $sample_val;
+                    } elseif (false !== strpos($slug, '_')) {
+                        $params['#' . str_replace('_', '-', $slug) . '#'] = $sample_val;
+                    }
+                }
+            }
+        }
+
+        return $params;
     }
 
     /**

@@ -3303,6 +3303,89 @@ body.wp-admin #ui-datepicker-div.ea-timepicker-only .ui-datepicker-header,
     line-height: 1.2;
 }
 
+/* ---------- Notifications: Send Test Email ---------- */
+#ea-nsui-test-notif-card .ea-nsui-row-label {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+}
+
+.ea-nsui-row-hint {
+    display: block;
+    color: var(--ea-text-muted);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.4;
+    margin: 0;
+}
+
+#ea-nsui-test-notif-card .ea-nsui-row-control-stack {
+    align-items: flex-end;
+    max-width: 100%;
+}
+
+.ea-nsui-test-notif-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: nowrap;
+}
+
+.ea-nsui-wrap .ea-nsui-test-notif-controls .ea-nsui-input {
+    width: 260px;
+    max-width: 100%;
+    flex: 1 1 220px;
+    min-width: 0;
+}
+
+.ea-nsui-test-notif-controls .ea-nsui-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.ea-nsui-test-notif-status {
+    font-size: 12.5px;
+    font-weight: 500;
+    margin-top: 6px;
+    min-height: 18px;
+    text-align: right;
+}
+
+@media (max-width: 782px) {
+    #ea-nsui-test-notif-card .ea-nsui-row-control-stack {
+        align-items: flex-start;
+        width: 100%;
+    }
+
+    .ea-nsui-test-notif-controls {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+
+    .ea-nsui-wrap .ea-nsui-test-notif-controls .ea-nsui-input {
+        width: 100%;
+        flex: 1 1 100%;
+    }
+
+    .ea-nsui-test-notif-status {
+        text-align: left;
+    }
+}
+
+.ea-nsui-test-notif-status.is-success {
+    color: #15803d;
+}
+
+.ea-nsui-test-notif-status.is-error {
+    color: #b42318;
+}
+
+.ea-nsui-test-notif-status.is-sending {
+    color: var(--ea-text-muted);
+}
+
 
 
 
