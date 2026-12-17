@@ -150,6 +150,7 @@ class EA_Settings_New_UI
         'fullcalendar.event.show',
         'fullcalendar.event.title_fields',
         'fullcalendar.event.template',
+        'fullcalendar.event.link_target',
         'fullcalendar.ui_style',
         // User Access settings
         'user.access.appointments',

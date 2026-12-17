@@ -319,7 +319,7 @@ class EasyEAFullCalendar
               "var url_sep = (wpApiSettings.root.indexOf('?') !== -1) ? '&' : '?';" .
               "element.addClass('thickbox');" .
               "element.addClass('ea-full-calendar-dialog-event');" .
-              "element.attr('href', wpApiSettings.root + 'easy-appointments/v1/appointment/' + event.id + url_sep + 'hash=' + event.hash + '&eventpopup=yes&_wpnonce=' + wpApiSettings.nonce + '&width=100%&height=100%');" .
+              "element.attr('href', wpApiSettings.root + 'easy-appointments/v1/appointment/' + event.id + url_sep + 'hash=' + event.hash + '&eventpopup=yes&return_url=' + encodeURIComponent(window.location.href) + '&_wpnonce=' + wpApiSettings.nonce + '&width=100%&height=100%');" .
               "element.attr('title', '#' + event.id + ' - ' + _.escape(event.title));";
           if (!empty($this->options->get_option_value('fullcalendar.manage_appointment.show'))) {
             $event_click_link =
@@ -328,7 +328,7 @@ class EasyEAFullCalendar
             "if (current_user && current_user > 0 && current_user === event.user) {" .
                 "element.addClass('thickbox');" .
                 "element.addClass('ea-full-calendar-dialog-event');" .
-                "element.attr('href', wpApiSettings.root + 'easy-appointments/v1/appointment/' + event.id + url_sep + 'hash=' + event.hash + '&eventpopup=yes&edit=yes&_wpnonce=' + wpApiSettings.nonce + '&width=100%&height=100%');" .
+                "element.attr('href', wpApiSettings.root + 'easy-appointments/v1/appointment/' + event.id + url_sep + 'hash=' + event.hash + '&eventpopup=yes&edit=yes&return_url=' + encodeURIComponent(window.location.href) + '&_wpnonce=' + wpApiSettings.nonce + '&width=100%&height=100%');" .
                 "element.attr('title', '#' + event.id + ' - ' + _.escape(event.title));" .
             "}";
             
@@ -342,7 +342,7 @@ class EasyEAFullCalendar
             "if (current_user && current_user > 0 && current_user === event.user) {" .
                 "element.addClass('thickbox');" .
                 "element.addClass('ea-full-calendar-dialog-event');" .
-                "element.attr('href', wpApiSettings.root + 'easy-appointments/v1/appointment/' + event.id + url_sep + 'hash=' + event.hash + '&edit=yes&_wpnonce=' + wpApiSettings.nonce + '&width=100%&height=100%');" .
+                "element.attr('href', wpApiSettings.root + 'easy-appointments/v1/appointment/' + event.id + url_sep + 'hash=' + event.hash + '&edit=yes&return_url=' + encodeURIComponent(window.location.href) + '&_wpnonce=' + wpApiSettings.nonce + '&width=100%&height=100%');" .
                 "element.attr('title', '#' + event.id + ' - ' + _.escape(event.title));" .
             "}";
             

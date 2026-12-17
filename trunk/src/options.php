@@ -199,6 +199,7 @@ class EAOptions
             'fullcalendar.event.title_fields'       => '',
             'fullcalendar.manage_appointment.show'       => '0',
             'fullcalendar.event.template'   => '',
+            'fullcalendar.event.link_target' => 'new_tab',
             'fullcalendar.ui_style'         => 'default',
             'shortcode.compress'            => '1',
             'label.from_to'                 => '0',

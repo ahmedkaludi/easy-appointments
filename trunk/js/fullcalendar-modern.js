@@ -177,6 +177,7 @@
                     'hash=' + encodeURIComponent(calEvent.hash || '') +
                     (canView ? '&eventpopup=yes' : '') +
                     (canEdit ? '&edit=yes' : '') +
+                    '&return_url=' + encodeURIComponent(window.location.href) +
                     '&_wpnonce=' + encodeURIComponent(wpApiSettings.nonce);
 
                 $.get(url).done(function (html) {

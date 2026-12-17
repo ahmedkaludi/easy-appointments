@@ -164,26 +164,32 @@ class EAMail
             return;
         }
 
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $raw_return_url  = isset($_GET['_ea-return']) ? esc_url_raw(wp_unslash($_GET['_ea-return'])) : '';
+        $safe_return_url = !empty($raw_return_url) ? wp_validate_redirect($raw_return_url, '') : '';
+        $safe_return_url = !empty($safe_return_url) ? str_replace(array("\r", "\n"), '', $safe_return_url) : '';
+        $fallback_url    = !empty($safe_return_url) ? $safe_return_url : get_home_url();
+
         // Rate limiting for token validation attempts
         $client_ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : 'unknown';
         $rate_key  = 'ea_mail_link_fail_' . md5($client_ip . '_' . $app_id);
         $attempts  = (int) get_transient($rate_key);
         if ($attempts >= 5) {
-            header('Refresh:3; url=' . get_home_url());
+            header('Refresh:3; url=' . $fallback_url);
             wp_die(esc_html__('Too many invalid attempts. Please try again later.', 'easy-appointments'), 429);
         }
 
         $data = $this->models->get_appintment_by_id($app_id);
 
         if (empty($data)) {
-            header('Refresh:3; url=' . get_home_url());
+            header('Refresh:3; url=' . $fallback_url);
             wp_die(esc_html__('No appointment.', 'easy-appointments'));
         }
 
         // constant-time token comparison
         if (!$this->validate_token($data, $action, $provided_token)) {
             set_transient($rate_key, $attempts + 1, 15 * MINUTE_IN_SECONDS);
-            header('Refresh:3; url=' . get_home_url());
+            header('Refresh:3; url=' . $fallback_url);
             wp_die(esc_html__('Invalid token.', 'easy-appointments'), 403);
         }
 
@@ -230,12 +236,12 @@ class EAMail
             $current_dt     = new DateTime(current_time('Y-m-d H:i'));
 
             if ($appointment_dt < $current_dt) {
-                header('Refresh:3; url=' . get_home_url());
+                header('Refresh:3; url=' . $fallback_url);
                 wp_die(esc_html__('Appointment can’t be confirmed because it is in the past.', 'easy-appointments'));
             }
 
             if ($data['status'] === 'confirm') {
-                header('Refresh:3; url=' . get_home_url());
+                header('Refresh:3; url=' . $fallback_url);
                 wp_die(esc_html__('Appointment is already confirmed!', 'easy-appointments'));
             }
 
@@ -243,7 +249,7 @@ class EAMail
             // allow status change if status is reservation in case it is default state
             $default_status = $this->options->get_option_value('default.status');
             if ($data['status'] !== 'pending' && $default_status !== 'reservation' && $data['status'] !== 'reservation') {
-                header('Refresh:3; url=' . get_home_url());
+                header('Refresh:3; url=' . $fallback_url);
                 wp_die(esc_html__('Appointment already confirmed!', 'easy-appointments'));
             }
 
@@ -259,7 +265,7 @@ class EAMail
             // for admin
             do_action('easy_ea_admin_email_notification', $app_data['id']);
 
-            $url = apply_filters( 'easy_ea_confirmed_redirect_url', get_home_url());
+            $url = !empty($safe_return_url) ? $safe_return_url : apply_filters( 'easy_ea_confirmed_redirect_url', get_home_url());
 
             header('Refresh:3; url=' . $url);
             wp_die(esc_html__('Appointment has been confirmed.', 'easy-appointments'));
@@ -271,11 +277,17 @@ class EAMail
             $app_data['status'] = 'canceled';
 
             if ($data['status'] === 'canceled') {
+                if (!empty($safe_return_url)) {
+                    header('Refresh:3; url=' . $safe_return_url);
+                }
                 wp_die(esc_html__('Appointment is already cancelled!', 'easy-appointments'));
             }
 
             // only pending and confirmed appointments can be canceled
             if ($data['status'] != 'pending' && $data['status'] != 'confirmed') {
+                if (!empty($safe_return_url)) {
+                    header('Refresh:3; url=' . $safe_return_url);
+                }
                 wp_die(esc_html__('Appointment can\'t be cancelled!', 'easy-appointments'));
             }
 
@@ -292,7 +304,7 @@ class EAMail
                 $diff_minutes = floor($diff_seconds / 60);
 
                 if ($diff_minutes < $cancel_minutes) {
-                    $url = apply_filters('easy_ea_cant_be_canceled_redirect_url', get_home_url());
+                    $url = !empty($safe_return_url) ? $safe_return_url : apply_filters('easy_ea_cant_be_canceled_redirect_url', get_home_url());
                     header('Refresh:3; url=' . $url);
                     wp_die(
                         esc_html__('Cancellation is not allowed within the specified time before the appointment.', 'easy-appointments')
@@ -301,7 +313,7 @@ class EAMail
             }
 
             if (new DateTime(current_time('Y-m-d H:i')) > new DateTime($app_data['date'] . ' ' . $app_data['start'])) {
-                $url = apply_filters( 'easy_ea_cant_be_canceled_redirect_url', get_home_url());
+                $url = !empty($safe_return_url) ? $safe_return_url : apply_filters( 'easy_ea_cant_be_canceled_redirect_url', get_home_url());
 
                 header('Refresh:3; url=' . $url);
                 wp_die(esc_html__('Appointment can\'t be cancelled', 'easy-appointments'));
@@ -315,21 +327,21 @@ class EAMail
             // for admin
             do_action('easy_ea_admin_email_notification', $app_data['id']);
 
-            
+            if (!empty($safe_return_url)) {
+                $url = $safe_return_url;
+            } else {
+                $url = apply_filters( 'easy_ea_cancel_redirect_url', get_home_url());
 
-            $url = apply_filters( 'easy_ea_cancel_redirect_url', get_home_url());
+                // Parse redirect options
+                $redirect_mapping = json_decode($this->options->get_option_value('advance_cancel.redirect'));
 
-
-            // Parse redirect options
-
-            $redirect_mapping = json_decode($this->options->get_option_value('advance_cancel.redirect'));
-
-            if (is_array($redirect_mapping)) {
-                $service_id = $app_data['service'];
-                foreach ($redirect_mapping as $item) {
-                    if ($item->service == $service_id) {
-                        $url = $item->url;
-                        break;
+                if (is_array($redirect_mapping)) {
+                    $service_id = $app_data['service'];
+                    foreach ($redirect_mapping as $item) {
+                        if ($item->service == $service_id) {
+                            $url = $item->url;
+                            break;
+                        }
                     }
                 }
             }
@@ -741,13 +753,14 @@ class EAMail
     }
 
     /**
-     * Generate link for cancel or confirm for email
-     * @param $id
-     * @param $token
+     * Generate link for cancel or confirm for email or calendar popup
+     * @param int    $id
+     * @param string $token
      * @param string $action
+     * @param array  $extra_args Optional extra query parameters.
      * @return string
      */
-    public function generate_link($id, $token, $action = 'cancel')
+    public function generate_link($id, $token, $action = 'cancel', $extra_args = array())
     {
         $params = array(
             '_ea-action' => $action,
@@ -755,41 +768,53 @@ class EAMail
             '_ea-t'      => $token
         );
 
-        return get_home_url() . '?' . http_build_query($params);
+        if (!empty($extra_args) && is_array($extra_args)) {
+            $params = array_merge($params, $extra_args);
+        }
+
+        $home_url = get_home_url();
+        $sep      = (strpos($home_url, '?') !== false) ? '&' : '?';
+
+        return $home_url . $sep . http_build_query($params);
     }
 
     /**
      * Generate just URL for link
      *
-     * @param $data
-     * @param $action
+     * @param array  $data
+     * @param string $action
+     * @param array  $extra_args Optional extra query parameters.
      * @return string
      */
-    public function generate_url($data, $action)
+    public function generate_url($data, $action, $extra_args = array())
     {
         $token = $this->generate_token($data, $action);
 
-        return $this->generate_link($data['id'], $token, $action);
+        return $this->generate_link($data['id'], $token, $action, $extra_args);
     }
 
     /**
      * Wrap url with <a> element
      *
-     * @param array $data
+     * @param array  $data
      * @param string $action
      * @param string $link_text
+     * @param string $target     Link target attribute ('_blank', '_self', or '' to omit).
+     * @param array  $extra_args Optional extra query parameters.
      * @return string HTML a element as string
      */
-    public function generate_link_element($data, $action, $link_text = '')
+    public function generate_link_element($data, $action, $link_text = '', $target = '_blank', $extra_args = array())
     {
         $token = $this->generate_token($data, $action);
-        $link = $this->generate_link($data['id'], $token, $action);
+        $link  = $this->generate_link($data['id'], $token, $action, $extra_args);
 
         if ($link_text === '') {
             $link_text = ucfirst($action) . ' Appointment';
         }
 
-        return "<a href='$link' target='_blank'>$link_text</a>";
+        $target_attr = ($target !== '') ? " target='" . esc_attr($target) . "'" : '';
+
+        return "<a href='" . esc_url($link) . "'" . $target_attr . ">" . esc_html($link_text) . "</a>";
     }
 
     /**

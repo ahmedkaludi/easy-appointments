@@ -489,6 +489,24 @@ class EasyEAApiFullCalendar
         // Load template string from options
         $tplStr = $this->options->get_option_value('fullcalendar.event.template', '');
 
+        $link_target_opt = $this->options->get_option_value('fullcalendar.event.link_target', 'new_tab');
+        $is_same_tab     = ($link_target_opt === 'same_tab');
+        $target          = $is_same_tab ? '_self' : '_blank';
+        $extra_args      = array();
+
+        if ($is_same_tab) {
+            $raw_return_url = $request->get_param('return_url');
+            if (empty($raw_return_url)) {
+                $raw_return_url = wp_get_referer();
+            }
+            if (!empty($raw_return_url)) {
+                $validated_return = wp_validate_redirect(esc_url_raw((string) $raw_return_url), '');
+                if (!empty($validated_return)) {
+                    $extra_args['_ea-return'] = $validated_return;
+                }
+            }
+        }
+
         $data = [
             'id'           => $id,
             'hash'         => $hash,
@@ -497,8 +515,8 @@ class EasyEAApiFullCalendar
             'is_admin'     => is_admin(),
             'is_logged_in' => is_user_logged_in(),
             'language'     => get_locale(),
-            'link_cancel'  => $this->mail->generate_link_element($app, 'cancel', __('Cancel appointment', 'easy-appointments')),
-            'link_confirm' => $this->mail->generate_link_element($app, 'confirm', __('Confirm appointment', 'easy-appointments')),
+            'link_cancel'  => $this->mail->generate_link_element($app, 'cancel', __('Cancel appointment', 'easy-appointments'), $target, $extra_args),
+            'link_confirm' => $this->mail->generate_link_element($app, 'confirm', __('Confirm appointment', 'easy-appointments'), $target, $extra_args),
         ];
 
         $template = new Leuffen\TextTemplate\TextTemplate($tplStr);
@@ -609,6 +627,12 @@ class EasyEAApiFullCalendar
             'validate_callback' => function($param, $request, $key) {
                 return $param === $this->calculate_hash($request->get_param('id'));
             },
+        );
+
+        $args['return_url'] = array(
+            'description'       => esc_html__( 'Calendar page URL to return to after action', 'easy-appointments' ),
+            'type'              => 'string',
+            'sanitize_callback' => 'esc_url_raw',
         );
 
         return $args;

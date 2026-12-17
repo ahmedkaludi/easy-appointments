@@ -202,6 +202,21 @@ if ( ! defined( 'WPINC' ) ) {
                             </div>
                         </div>
 
+                        <div class="ea-nsui-row">
+                            <div class="ea-nsui-row-label">
+                                <span class="ea-nsui-row-title">
+                                    <?php esc_html_e('Event popup action links', 'easy-appointments'); ?>
+                                    <span class="ea-nsui-tip" data-tooltip="<?php esc_attr_e('Choose whether Confirm and Cancel links inside the calendar popup open in a new tab or in the same tab and return to the calendar page.', 'easy-appointments'); ?>">?</span>
+                                </span>
+                            </div>
+                            <div class="ea-nsui-row-control">
+                                <select class="ea-nsui-select" data-key="fullcalendar.event.link_target">
+                                    <option value="new_tab" <?php selected($ea_get('fullcalendar.event.link_target', 'new_tab'), 'new_tab'); ?>><?php esc_html_e('Open in new tab', 'easy-appointments'); ?></option>
+                                    <option value="same_tab" <?php selected($ea_get('fullcalendar.event.link_target', 'new_tab'), 'same_tab'); ?>><?php esc_html_e('Open in same tab & return to calendar', 'easy-appointments'); ?></option>
+                                </select>
+                            </div>
+                        </div>
+
                         <?php
                         /**
                          * Row: Event title display fields (chip multi-select,

@@ -1039,6 +1039,23 @@ defined( 'ABSPATH' ) || exit;
                       </div>
                   </div>
                   <div class="form-item">
+                      <div class="label-with-tooltip">
+                          <label for=""><?php esc_html_e('Event popup action links', 'easy-appointments'); ?></label>
+                          <span class="tooltip tooltip-right"
+                                data-tooltip="<?php esc_attr_e('Choose whether Confirm and Cancel links inside the calendar popup open in a new tab or in the same tab and return to the calendar page.', 'easy-appointments'); ?>"></span>
+                      </div>
+                      <div class="field-wrap">
+                          <%
+                              var linkTargetSetting = _.findWhere(settings, {ea_key:'fullcalendar.event.link_target'});
+                              var linkTargetValue = linkTargetSetting ? linkTargetSetting.ea_value : 'new_tab';
+                          %>
+                          <select class="field" data-key="fullcalendar.event.link_target" name="fullcalendar.event.link_target">
+                              <option value="new_tab" <% if (linkTargetValue !== 'same_tab') { %>selected<% } %>><?php esc_html_e('Open in new tab', 'easy-appointments'); ?></option>
+                              <option value="same_tab" <% if (linkTargetValue === 'same_tab') { %>selected<% } %>><?php esc_html_e('Open in same tab & return to calendar', 'easy-appointments'); ?></option>
+                          </select>
+                      </div>
+                  </div>
+                  <div class="form-item">
                         <div class="label-with-tooltip">
                             <label><?php esc_html_e('Event title display fields', 'easy-appointments'); ?></label>
                             <span class="tooltip tooltip-right"
