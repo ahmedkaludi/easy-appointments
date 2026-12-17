@@ -187,6 +187,16 @@
                 });
             }
 
+            var fcViews = {
+                month: { titleFormat: cfg.monthHeaderFormat },
+                week: { titleFormat: cfg.weekHeaderFormat },
+                day: { titleFormat: cfg.dayHeaderFormat }
+            };
+            if (cfg.monthColumnHeaderFormat) fcViews.month.columnHeaderFormat = cfg.monthColumnHeaderFormat;
+            if (cfg.weekColumnHeaderFormat) fcViews.week.columnHeaderFormat = cfg.weekColumnHeaderFormat;
+            if (cfg.dayColumnHeaderFormat) fcViews.day.columnHeaderFormat = cfg.dayColumnHeaderFormat;
+            if (cfg.listHeaderFormat) fcViews.list = { titleFormat: cfg.listHeaderFormat };
+
             var fcOpts = {
                 header: false,
                 dayNamesShort: cfg.dayNamesShort,
@@ -194,11 +204,7 @@
                 monthNamesShort: cfg.monthNamesShort,
                 monthNames: cfg.monthNames,
                 buttonText: cfg.buttonText,
-                views: {
-                    month: { titleFormat: cfg.monthHeaderFormat },
-                    week: { titleFormat: cfg.weekHeaderFormat },
-                    day: { titleFormat: cfg.dayHeaderFormat }
-                },
+                views: fcViews,
                 isRTL: !!cfg.isRTL,
                 defaultView: cfg.defaultView,
                 showNonCurrentDates: false,
@@ -264,6 +270,24 @@
 
             if (cfg.columnHeaderFormat) {
                 fcOpts.columnHeaderFormat = cfg.columnHeaderFormat;
+            }
+            if (cfg.slotLabelFormat) {
+                fcOpts.slotLabelFormat = cfg.slotLabelFormat;
+            }
+            if (cfg.listDayFormat) {
+                fcOpts.listDayFormat = cfg.listDayFormat;
+            }
+            if (cfg.listDayAltFormat !== null && cfg.listDayAltFormat !== undefined && cfg.listDayAltFormat !== '') {
+                fcOpts.listDayAltFormat = cfg.listDayAltFormat;
+            }
+            if (cfg.dayPopoverFormat) {
+                fcOpts.dayPopoverFormat = cfg.dayPopoverFormat;
+            }
+            if (cfg.titleRangeSeparator) {
+                fcOpts.titleRangeSeparator = cfg.titleRangeSeparator;
+            }
+            if (cfg.displayEventTime !== null && cfg.displayEventTime !== undefined) {
+                fcOpts.displayEventTime = !!cfg.displayEventTime;
             }
             if (cfg.minDate || cfg.maxDate) {
                 fcOpts.validRange = {};

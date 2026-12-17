@@ -240,10 +240,20 @@ class EasyEAFullCalendar
             'month_names_short'    => 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec',
             'month_names'          => 'January,February,March,April,May,June,July,August,September,October,November,December',
             'button_labels'        => 'today,month,week,day,list',
-            'month_header_format'  => 'MMM YYYY',
-            'week_header_format'   => 'MMM DD, YYYY',
-            'day_header_format'    => 'MMM DD, YYYY',
-            'column_header_format' => null,
+            'month_header_format'        => 'MMM YYYY',
+            'week_header_format'         => 'MMM DD, YYYY',
+            'day_header_format'          => 'MMM DD, YYYY',
+            'list_header_format'         => null,
+            'column_header_format'       => null,
+            'month_column_header_format' => null,
+            'week_column_header_format'  => null,
+            'day_column_header_format'   => null,
+            'slot_label_format'          => null,
+            'list_day_format'            => null,
+            'list_day_alt_format'        => null,
+            'day_popover_format'         => null,
+            'title_range_separator'      => null,
+            'display_event_time'         => null,
         ), $atts);
 
         if ($ui_style !== 'default') {
@@ -257,9 +267,35 @@ class EasyEAFullCalendar
 
         $raw_params = $code_params;
 
+        $format_keys = array(
+            'time_format',
+            'month_header_format',
+            'week_header_format',
+            'day_header_format',
+            'list_header_format',
+            'column_header_format',
+            'month_column_header_format',
+            'week_column_header_format',
+            'day_column_header_format',
+            'slot_label_format',
+            'list_day_format',
+            'list_day_alt_format',
+            'day_popover_format',
+            'title_range_separator',
+        );
+
         // all those values are used inside JS code part, escape all values to be JS strings
         foreach ($code_params as $key => $value) {
-            if ($value === null || $value === '0' || $value === '1' || strlen($value) < 4) {
+            if ($value === null || $value === '0' || $value === '1') {
+                continue;
+            }
+
+            if (in_array($key, $format_keys, true)) {
+                $code_params[$key] = esc_js(str_replace(array('{', '}', ';'), '', (string) $value));
+                continue;
+            }
+
+            if (strlen((string) $value) < 4) {
                 continue;
             }
 
@@ -369,10 +405,46 @@ class EasyEAFullCalendar
     
         }        
 
-        $column_header_format = '';
+        $views_config = array(
+            'month' => array('titleFormat' => (string) $raw_params['month_header_format']),
+            'week'  => array('titleFormat' => (string) $raw_params['week_header_format']),
+            'day'   => array('titleFormat' => (string) $raw_params['day_header_format']),
+        );
+        if ($raw_params['month_column_header_format'] !== null) {
+            $views_config['month']['columnHeaderFormat'] = (string) $raw_params['month_column_header_format'];
+        }
+        if ($raw_params['week_column_header_format'] !== null) {
+            $views_config['week']['columnHeaderFormat'] = (string) $raw_params['week_column_header_format'];
+        }
+        if ($raw_params['day_column_header_format'] !== null) {
+            $views_config['day']['columnHeaderFormat'] = (string) $raw_params['day_column_header_format'];
+        }
+        if ($raw_params['list_header_format'] !== null) {
+            $views_config['list'] = array('titleFormat' => (string) $raw_params['list_header_format']);
+        }
+        $views_json = wp_json_encode($views_config);
 
-        if ($code_params['column_header_format'] !== null) {
-            $column_header_format = "columnHeaderFormat: '{$code_params['column_header_format']}',";
+        $extra_fc_props = '';
+        $optional_string_formats = array(
+            'column_header_format'  => 'columnHeaderFormat',
+            'slot_label_format'     => 'slotLabelFormat',
+            'list_day_format'       => 'listDayFormat',
+            'day_popover_format'    => 'dayPopoverFormat',
+            'title_range_separator' => 'titleRangeSeparator',
+        );
+        foreach ($optional_string_formats as $param_key => $fc_opt) {
+            if ($raw_params[$param_key] !== null) {
+                $extra_fc_props .= $fc_opt . ': ' . wp_json_encode((string) $raw_params[$param_key]) . ',';
+            }
+        }
+        if ($raw_params['list_day_alt_format'] !== null) {
+            $alt_val = trim((string) $raw_params['list_day_alt_format']);
+            $alt_opt = in_array(strtolower($alt_val), array('0', 'false', 'no'), true) ? false : $alt_val;
+            $extra_fc_props .= 'listDayAltFormat: ' . wp_json_encode($alt_opt) . ',';
+        }
+        if ($raw_params['display_event_time'] !== null) {
+            $det_val = !in_array(strtolower(trim((string) $raw_params['display_event_time'])), array('0', 'false', 'no'), true);
+            $extra_fc_props .= 'displayEventTime: ' . wp_json_encode($det_val) . ',';
         }
 
     $script_section =    
@@ -419,16 +491,12 @@ class EasyEAFullCalendar
                 "day: '{$button_labels[3]}'," .
                 "list: '{$button_labels[4]}'" .
             "}," .
-            "views: {" .
-                "month: { titleFormat: '{$code_params['month_header_format']}' }," .
-                "week: { titleFormat: '{$code_params['week_header_format']}' }," .
-                "day: { titleFormat: '{$code_params['day_header_format']}' }" .
-            "}," .
+            "views: {$views_json}," .
             "isRTL: {$is_rtl}," .
             "defaultView: '{$code_params['default_view']}'," .
             "showNonCurrentDates: false," .
             "timeFormat: '{$code_params['time_format']}'," .
-            "{$column_header_format}" .
+            "{$extra_fc_props}" .
             "displayEventEnd: {$display_end_time}," .
             "weekNumbers: {$show_week_numbers}," .
             "firstDay: {$code_params['start_of_week']}," .
@@ -554,10 +622,20 @@ class EasyEAFullCalendar
             'defaultDate'        => (string) $params['default_date'],
             'minDate'            => $params['min_date'],
             'maxDate'            => $params['max_date'],
-            'monthHeaderFormat'  => (string) $params['month_header_format'],
-            'weekHeaderFormat'   => (string) $params['week_header_format'],
-            'dayHeaderFormat'    => (string) $params['day_header_format'],
-            'columnHeaderFormat' => $params['column_header_format'],
+            'monthHeaderFormat'       => (string) $params['month_header_format'],
+            'weekHeaderFormat'        => (string) $params['week_header_format'],
+            'dayHeaderFormat'         => (string) $params['day_header_format'],
+            'listHeaderFormat'        => $params['list_header_format'],
+            'columnHeaderFormat'      => $params['column_header_format'],
+            'monthColumnHeaderFormat' => $params['month_column_header_format'],
+            'weekColumnHeaderFormat'  => $params['week_column_header_format'],
+            'dayColumnHeaderFormat'   => $params['day_column_header_format'],
+            'slotLabelFormat'         => $params['slot_label_format'],
+            'listDayFormat'           => $params['list_day_format'],
+            'listDayAltFormat'        => ($params['list_day_alt_format'] !== null && in_array(strtolower(trim((string) $params['list_day_alt_format'])), array('0', 'false', 'no'), true)) ? false : $params['list_day_alt_format'],
+            'dayPopoverFormat'        => $params['day_popover_format'],
+            'titleRangeSeparator'     => $params['title_range_separator'],
+            'displayEventTime'        => $params['display_event_time'] !== null ? !in_array(strtolower(trim((string) $params['display_event_time'])), array('0', 'false', 'no'), true) : null,
             'dayNamesShort'      => array_map('trim', explode(',', (string) $params['day_names_short'])),
             'dayNames'           => array_map('trim', explode(',', (string) $params['day_names'])),
             'monthNamesShort'    => array_map('trim', explode(',', (string) $params['month_names_short'])),

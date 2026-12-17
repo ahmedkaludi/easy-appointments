@@ -677,8 +677,210 @@ if (!defined('WPINC')) {
 
                 <pre class="ea-publish-code"><code>[ea_full_calendar location="1" worker="1" service="1"]</code></pre>
                 <p style="margin-top: 8px; font-size: 13px; color: var(--ea-text-muted);">
-                    <?php esc_html_e('The FullCalendar view displays appointments in a monthly/weekly calendar layout.', 'easy-appointments'); ?>
+                    <?php esc_html_e('The FullCalendar view displays appointments in a monthly, weekly, daily, or list calendar layout.', 'easy-appointments'); ?>
                 </p>
+
+                <h4><?php esc_html_e('Options:', 'easy-appointments'); ?></h4>
+                <div class="ea-publish-table-wrap">
+                    <table class="ea-publish-table">
+                        <thead>
+                            <tr>
+                                <th><?php esc_html_e('Name', 'easy-appointments'); ?></th>
+                                <th><?php esc_html_e('Description & Example Values', 'easy-appointments'); ?></th>
+                                <th><?php esc_html_e('Default', 'easy-appointments'); ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>location</code></td>
+                                <td><?php esc_html_e('Predefined location (ID number, e.g., "1")', 'easy-appointments'); ?></td>
+                                <td><code>all</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>service</code></td>
+                                <td><?php esc_html_e('Predefined service (ID number, e.g., "1")', 'easy-appointments'); ?></td>
+                                <td><code>all</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>worker</code></td>
+                                <td><?php esc_html_e('Predefined employee (ID number, e.g., "1", or "logged" for logged-in staff)', 'easy-appointments'); ?></td>
+                                <td><code>all</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>color</code></td>
+                                <td><?php esc_html_e('Color events by service color instead of status (set "service")', 'easy-appointments'); ?></td>
+                                <td><code>false</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>default_view</code></td>
+                                <td><?php esc_html_e('Initial view ("month", "basicWeek", "basicDay", "agendaWeek", "agendaDay", "listMonth", "listWeek", "listDay")', 'easy-appointments'); ?></td>
+                                <td><code>month</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>views</code></td>
+                                <td><?php esc_html_e('Toolbar view buttons (comma-separated, e.g., "month,agendaWeek,agendaDay,listMonth")', 'easy-appointments'); ?></td>
+                                <td><code>month,basicWeek,basicDay</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>start_of_week</code></td>
+                                <td><?php esc_html_e('First day of week (0=Sunday, 1=Monday, ..., 6=Saturday)', 'easy-appointments'); ?></td>
+                                <td><code>0</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>rtl</code></td>
+                                <td><?php esc_html_e('Right-to-left layout ("0" or "1")', 'easy-appointments'); ?></td>
+                                <td><code>0</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>default_date</code></td>
+                                <td><?php esc_html_e('Initial date shown ("YYYY-MM-DD", e.g., "2026-12-01")', 'easy-appointments'); ?></td>
+                                <td><code>today</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>min_date</code></td>
+                                <td><?php esc_html_e('Earliest navigable date ("YYYY-MM-DD")', 'easy-appointments'); ?></td>
+                                <td><code>no limit</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>max_date</code></td>
+                                <td><?php esc_html_e('Latest navigable date ("YYYY-MM-DD")', 'easy-appointments'); ?></td>
+                                <td><code>no limit</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>hide_cancelled</code></td>
+                                <td><?php esc_html_e('Hide cancelled appointments ("0" or "1")', 'easy-appointments'); ?></td>
+                                <td><code>0</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>show_week</code></td>
+                                <td><?php esc_html_e('Show week numbers column ("0" or "1")', 'easy-appointments'); ?></td>
+                                <td><code>0</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>time_format</code></td>
+                                <td><?php esc_html_e('Event time format (e.g., "H:mm", "HH:mm", "h:mm a")', 'easy-appointments'); ?></td>
+                                <td><code>H:mm / h:mm a</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>display_event_time</code></td>
+                                <td><?php esc_html_e('Show or hide event start time ("1" / "true" or "0" / "false")', 'easy-appointments'); ?></td>
+                                <td><code>true</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>display_event_end</code></td>
+                                <td><?php esc_html_e('Show or hide event end time ("0" or "1")', 'easy-appointments'); ?></td>
+                                <td><code>0</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>month_header_format</code></td>
+                                <td><?php esc_html_e('Header title format in Month view (e.g., "MMMM YYYY", "MMM YYYY")', 'easy-appointments'); ?></td>
+                                <td><code>MMM YYYY</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>week_header_format</code></td>
+                                <td><?php esc_html_e('Header title format in Week view (e.g., "MMM DD, YYYY", "DD/MM/YYYY")', 'easy-appointments'); ?></td>
+                                <td><code>MMM DD, YYYY</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>day_header_format</code></td>
+                                <td><?php esc_html_e('Header title format in Day view (e.g., "dddd, MMM DD, YYYY")', 'easy-appointments'); ?></td>
+                                <td><code>MMM DD, YYYY</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>list_header_format</code></td>
+                                <td><?php esc_html_e('Header title format in List views (e.g., "MMMM YYYY", "MMM D, YYYY")', 'easy-appointments'); ?></td>
+                                <td><code>view default</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>column_header_format</code></td>
+                                <td><?php esc_html_e('Global column heading format across all views (e.g., "ddd", "dddd", "ddd D/M")', 'easy-appointments'); ?></td>
+                                <td><code>view default</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>month_column_header_format</code></td>
+                                <td><?php esc_html_e('Column heading format in Month view (e.g., "ddd", "dddd", "dd")', 'easy-appointments'); ?></td>
+                                <td><code>ddd</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>week_column_header_format</code></td>
+                                <td><?php esc_html_e('Column heading format in Week views (e.g., "ddd M/D", "dddd DD/MM")', 'easy-appointments'); ?></td>
+                                <td><code>ddd M/D</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>day_column_header_format</code></td>
+                                <td><?php esc_html_e('Column heading format in Day views (e.g., "dddd", "dddd, MMM D")', 'easy-appointments'); ?></td>
+                                <td><code>dddd</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>slot_label_format</code></td>
+                                <td><?php esc_html_e('Time axis format for agendaWeek/agendaDay views (e.g., "HH:mm", "h(:mm)a", "h:mm A")', 'easy-appointments'); ?></td>
+                                <td><code>h(:mm)a</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>list_day_format</code></td>
+                                <td><?php esc_html_e('Primary day heading format in List views (e.g., "dddd", "MMM D, YYYY")', 'easy-appointments'); ?></td>
+                                <td><code>dddd / LL</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>list_day_alt_format</code></td>
+                                <td><?php esc_html_e('Secondary day heading format in List views (e.g., "LL", "MMMM D, YYYY", or "false" to hide)', 'easy-appointments'); ?></td>
+                                <td><code>LL / dddd</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>day_popover_format</code></td>
+                                <td><?php esc_html_e('Date format in the "+more" popover header (e.g., "dddd, MMMM D", "DD/MM/YYYY")', 'easy-appointments'); ?></td>
+                                <td><code>dddd, MMMM D</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>title_range_separator</code></td>
+                                <td><?php esc_html_e('Separator between start and end date in Week view title (e.g., " - ", " – ")', 'easy-appointments'); ?></td>
+                                <td><code> – </code></td>
+                            </tr>
+                            <tr>
+                                <td><code>title_field</code></td>
+                                <td><?php esc_html_e('Field shown in event block ("name", "location_name", "service_name", "worker_name", "calendar_price")', 'easy-appointments'); ?></td>
+                                <td><code>name</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>button_labels</code></td>
+                                <td><?php esc_html_e('Custom labels for toolbar buttons (comma-separated: today,month,week,day,list)', 'easy-appointments'); ?></td>
+                                <td><code>today,month,week,day,list</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>day_names_short</code> / <code>day_names</code></td>
+                                <td><?php esc_html_e('Custom short/full weekday labels (comma-separated starting from Sunday)', 'easy-appointments'); ?></td>
+                                <td><code>Sun..Sat</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>month_names_short</code> / <code>month_names</code></td>
+                                <td><?php esc_html_e('Custom short/full month labels (comma-separated from January to December)', 'easy-appointments'); ?></td>
+                                <td><code>Jan..Dec</code></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h4><?php esc_html_e('Examples:', 'easy-appointments'); ?></h4>
+                <div class="ea-publish-code-block">
+                    <button class="ea-publish-copy-btn" data-copy='[ea_full_calendar location="1" worker="1" service="1" color="service" hide_cancelled="1"]' title="<?php esc_attr_e('Copy to clipboard', 'easy-appointments'); ?>">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        <span class="ea-publish-copy-tooltip"><?php esc_html_e('Copy', 'easy-appointments'); ?></span>
+                    </button>
+                    <pre><code>[ea_full_calendar location="1" worker="1" service="1" color="service" hide_cancelled="1"]</code></pre>
+                </div>
+                <div class="ea-publish-code-block">
+                    <button class="ea-publish-copy-btn" data-copy='[ea_full_calendar views="month,agendaWeek,agendaDay,listMonth" month_header_format="MMMM YYYY" month_column_header_format="dddd" week_column_header_format="ddd DD/MM" day_column_header_format="dddd, MMM D" slot_label_format="HH:mm" time_format="HH:mm" display_event_end="1"]' title="<?php esc_attr_e('Copy to clipboard', 'easy-appointments'); ?>">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        <span class="ea-publish-copy-tooltip"><?php esc_html_e('Copy', 'easy-appointments'); ?></span>
+                    </button>
+                    <pre><code>[ea_full_calendar views="month,agendaWeek,agendaDay,listMonth" month_header_format="MMMM YYYY" month_column_header_format="dddd" week_column_header_format="ddd DD/MM" day_column_header_format="dddd, MMM D" slot_label_format="HH:mm" time_format="HH:mm" display_event_end="1"]</code></pre>
+                </div>
             </div>
 
             <!-- Gutenberg Blocks -->
