@@ -198,10 +198,83 @@ class EasyEAFullCalendar
 
     function get_time_format_by_locale($format = '00-24') {
         if ($format === '00-24') {
-             return 'H:mm'; // 24-hour format
+            return 'H:mm'; // 24-hour format
         } elseif ($format === 'am-pm') {
             return 'h:mm a'; // 12-hour format
         }
+        return 'H:mm';
+    }
+
+    /**
+     * Build localized FullCalendar weekday, month, and button defaults from WordPress.
+     *
+     * @return array
+     */
+    protected function get_localized_defaults()
+    {
+        global $wp_locale;
+
+        $day_names         = array('Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday');
+        $day_names_short   = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
+        $month_names       = array('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December');
+        $month_names_short = array('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec');
+
+        if ($wp_locale instanceof WP_Locale) {
+            $wp_days       = array();
+            $wp_days_short = array();
+            for ($i = 0; $i <= 6; $i++) {
+                $day_name = (string) $wp_locale->get_weekday($i);
+                $day_abbr = (string) $wp_locale->get_weekday_abbrev($day_name);
+                $wp_days[]       = $day_name;
+                $wp_days_short[] = $day_abbr !== '' ? $day_abbr : $day_name;
+            }
+            if (count($wp_days) === 7 && !in_array('', $wp_days, true)) {
+                $day_names       = $wp_days;
+                $day_names_short = $wp_days_short;
+            }
+
+            $wp_months       = array();
+            $wp_months_short = array();
+            for ($m = 1; $m <= 12; $m++) {
+                $month_name = (string) $wp_locale->get_month($m);
+                $month_abbr = (string) $wp_locale->get_month_abbrev($month_name);
+                $wp_months[]       = $month_name;
+                $wp_months_short[] = $month_abbr !== '' ? $month_abbr : $month_name;
+            }
+            if (count($wp_months) === 12 && !in_array('', $wp_months, true)) {
+                $month_names       = $wp_months;
+                $month_names_short = $wp_months_short;
+            }
+        }
+
+        return array(
+            'day_names'         => $day_names,
+            'day_names_short'   => $day_names_short,
+            'month_names'       => $month_names,
+            'month_names_short' => $month_names_short,
+            'button_labels'     => array(
+                __('Today', 'easy-appointments'),
+                __('Month', 'easy-appointments'),
+                __('Week', 'easy-appointments'),
+                __('Day', 'easy-appointments'),
+                __('List', 'easy-appointments'),
+            ),
+        );
+    }
+
+    /**
+     * Resolve a comma-separated shortcode attribute into an array, or return localized defaults.
+     *
+     * @param string|null $value
+     * @param array       $default_array
+     * @return array
+     */
+    protected function resolve_localized_list($value, $default_array)
+    {
+        if ($value !== null && trim((string) $value) !== '') {
+            return array_map('trim', explode(',', (string) $value));
+        }
+        return $default_array;
     }
 
 
@@ -223,7 +296,7 @@ class EasyEAFullCalendar
             'worker'               => null,
             'color'                => false,
             'start_of_week'        => (int) get_option('start_of_week', 0),
-            'rtl'                  => '0',
+            'rtl'                  => is_rtl() ? '1' : '0',
             'default_date'         => current_time('Y-m-d'),
             'min_date'             => null,
             'max_date'             => null,
@@ -235,11 +308,11 @@ class EasyEAFullCalendar
             'title_field'          => 'name',
             'default_view'         => 'month', // basicWeek, basicDay, agendaDay, agendaWeek
             'views'                => 'month,basicWeek,basicDay',
-            'day_names_short'      => 'Sun,Mon,Tue,Wed,Thu,Fri,Sat',
-            'day_names'            => 'Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday',
-            'month_names_short'    => 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec',
-            'month_names'          => 'January,February,March,April,May,June,July,August,September,October,November,December',
-            'button_labels'        => 'today,month,week,day,list',
+            'day_names_short'      => null,
+            'day_names'            => null,
+            'month_names_short'    => null,
+            'month_names'          => null,
+            'button_labels'        => null,
             'month_header_format'        => 'MMM YYYY',
             'week_header_format'         => 'MMM DD, YYYY',
             'day_header_format'          => 'MMM DD, YYYY',
@@ -332,11 +405,36 @@ class EasyEAFullCalendar
          * Convert string: 'Sun,Mon,Tue,Wed,Thu,Fri,Sat' to string
          * "['Sun','Mon','Tue','Wed','Thu','Fri','Sat']" etc
          */
-        $day_names_short = $this->convert_csv_to_js_array_of_strings($code_params['day_names_short']);
-        $day_names = $this->convert_csv_to_js_array_of_strings($code_params['day_names']);
-        $month_names_short = $this->convert_csv_to_js_array_of_strings($code_params['month_names_short']);
-        $month_names = $this->convert_csv_to_js_array_of_strings($code_params['month_names']);
-        $button_labels = explode(',', $code_params['button_labels']);
+        $localized_defaults = $this->get_localized_defaults();
+        $resolved_day_names_short   = $this->resolve_localized_list($raw_params['day_names_short'], $localized_defaults['day_names_short']);
+        $resolved_day_names         = $this->resolve_localized_list($raw_params['day_names'], $localized_defaults['day_names']);
+        $resolved_month_names_short = $this->resolve_localized_list($raw_params['month_names_short'], $localized_defaults['month_names_short']);
+        $resolved_month_names       = $this->resolve_localized_list($raw_params['month_names'], $localized_defaults['month_names']);
+
+        $resolved_buttons = $localized_defaults['button_labels'];
+        if ($raw_params['button_labels'] !== null && trim((string) $raw_params['button_labels']) !== '') {
+            $custom_buttons = array_map('trim', explode(',', (string) $raw_params['button_labels']));
+            foreach ($custom_buttons as $idx => $label) {
+                if ($idx < 5 && $label !== '') {
+                    $resolved_buttons[$idx] = $label;
+                }
+            }
+        }
+
+        $day_names_short_json   = wp_json_encode($resolved_day_names_short);
+        $day_names_json         = wp_json_encode($resolved_day_names);
+        $month_names_short_json = wp_json_encode($resolved_month_names_short);
+        $month_names_json       = wp_json_encode($resolved_month_names);
+        $button_text_json       = wp_json_encode(array(
+            'today' => $resolved_buttons[0],
+            'month' => $resolved_buttons[1],
+            'week'  => $resolved_buttons[2],
+            'day'   => $resolved_buttons[3],
+            'list'  => $resolved_buttons[4],
+        ));
+        $all_day_text_json      = wp_json_encode(__('all-day', 'easy-appointments'));
+        $event_limit_text_json  = wp_json_encode(__('more', 'easy-appointments'));
+        $no_events_msg_json     = wp_json_encode(__('No events to display', 'easy-appointments'));
 
         // set it as optional
         $location_param = $code_params['location'] !== null ? "location: '{$code_params['location']}'," : '';
@@ -480,17 +578,14 @@ class EasyEAFullCalendar
                 "center: 'title'," .
                 "right: '{$code_params['views']}'" .
             "}," .
-            "dayNamesShort: {$day_names_short}," .
-            "dayNames: {$day_names}," .
-            "monthNamesShort: {$month_names_short}," .
-            "monthNames: {$month_names}," .
-            "buttonText: {" .
-                "today: '{$button_labels[0]}'," .
-                "month: '{$button_labels[1]}'," .
-                "week: '{$button_labels[2]}'," .
-                "day: '{$button_labels[3]}'," .
-                "list: '{$button_labels[4]}'" .
-            "}," .
+            "dayNamesShort: {$day_names_short_json}," .
+            "dayNames: {$day_names_json}," .
+            "monthNamesShort: {$month_names_short_json}," .
+            "monthNames: {$month_names_json}," .
+            "buttonText: {$button_text_json}," .
+            "allDayText: {$all_day_text_json}," .
+            "eventLimitText: {$event_limit_text_json}," .
+            "noEventsMessage: {$no_events_msg_json}," .
             "views: {$views_json}," .
             "isRTL: {$is_rtl}," .
             "defaultView: '{$code_params['default_view']}'," .
@@ -593,7 +688,21 @@ class EasyEAFullCalendar
         $cal_id  = 'ea-full-calendar-' . $id;
         $dir_attr = ($params['rtl'] === '1') ? ' dir="rtl"' : '';
 
-        $button_labels = array_pad(array_map('trim', explode(',', (string) $params['button_labels'])), 5, '');
+        $localized_defaults = $this->get_localized_defaults();
+        $resolved_day_names_short   = $this->resolve_localized_list($params['day_names_short'], $localized_defaults['day_names_short']);
+        $resolved_day_names         = $this->resolve_localized_list($params['day_names'], $localized_defaults['day_names']);
+        $resolved_month_names_short = $this->resolve_localized_list($params['month_names_short'], $localized_defaults['month_names_short']);
+        $resolved_month_names       = $this->resolve_localized_list($params['month_names'], $localized_defaults['month_names']);
+
+        $resolved_buttons = $localized_defaults['button_labels'];
+        if ($params['button_labels'] !== null && trim((string) $params['button_labels']) !== '') {
+            $custom_buttons = array_map('trim', explode(',', (string) $params['button_labels']));
+            foreach ($custom_buttons as $idx => $label) {
+                if ($idx < 5 && $label !== '') {
+                    $resolved_buttons[$idx] = $label;
+                }
+            }
+        }
         $statuses = $this->logic->getStatus();
         $service_color = ($params['color'] === 'service');
         $data_scope = $this->get_calendar_data_scope();
@@ -636,17 +745,20 @@ class EasyEAFullCalendar
             'dayPopoverFormat'        => $params['day_popover_format'],
             'titleRangeSeparator'     => $params['title_range_separator'],
             'displayEventTime'        => $params['display_event_time'] !== null ? !in_array(strtolower(trim((string) $params['display_event_time'])), array('0', 'false', 'no'), true) : null,
-            'dayNamesShort'      => array_map('trim', explode(',', (string) $params['day_names_short'])),
-            'dayNames'           => array_map('trim', explode(',', (string) $params['day_names'])),
-            'monthNamesShort'    => array_map('trim', explode(',', (string) $params['month_names_short'])),
-            'monthNames'         => array_map('trim', explode(',', (string) $params['month_names'])),
+            'dayNamesShort'      => $resolved_day_names_short,
+            'dayNames'           => $resolved_day_names,
+            'monthNamesShort'    => $resolved_month_names_short,
+            'monthNames'         => $resolved_month_names,
             'buttonText'         => array(
-                'today' => $button_labels[0] ?: __('Today', 'easy-appointments'),
-                'month' => $button_labels[1] ?: __('Month', 'easy-appointments'),
-                'week'  => $button_labels[2] ?: __('Week', 'easy-appointments'),
-                'day'   => $button_labels[3] ?: __('Day', 'easy-appointments'),
-                'list'  => $button_labels[4] ?: __('List', 'easy-appointments'),
+                'today' => $resolved_buttons[0],
+                'month' => $resolved_buttons[1],
+                'week'  => $resolved_buttons[2],
+                'day'   => $resolved_buttons[3],
+                'list'  => $resolved_buttons[4],
             ),
+            'allDayText'         => __('all-day', 'easy-appointments'),
+            'eventLimitText'     => __('more', 'easy-appointments'),
+            'noEventsMessage'    => __('No events to display', 'easy-appointments'),
             'eventShow'          => !empty($this->options->get_option_value('fullcalendar.event.show')),
             'manageShow'         => !empty($this->options->get_option_value('fullcalendar.manage_appointment.show')),
             'currentUser'        => get_current_user_id(),

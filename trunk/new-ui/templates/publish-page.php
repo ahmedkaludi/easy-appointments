@@ -729,7 +729,7 @@ if (!defined('WPINC')) {
                             <tr>
                                 <td><code>rtl</code></td>
                                 <td><?php esc_html_e('Right-to-left layout ("0" or "1")', 'easy-appointments'); ?></td>
-                                <td><code>0</code></td>
+                                <td><code>WP RTL setting</code></td>
                             </tr>
                             <tr>
                                 <td><code>default_date</code></td>
@@ -844,17 +844,17 @@ if (!defined('WPINC')) {
                             <tr>
                                 <td><code>button_labels</code></td>
                                 <td><?php esc_html_e('Custom labels for toolbar buttons (comma-separated: today,month,week,day,list)', 'easy-appointments'); ?></td>
-                                <td><code>today,month,week,day,list</code></td>
+                                <td><code>WP locale</code></td>
                             </tr>
                             <tr>
                                 <td><code>day_names_short</code> / <code>day_names</code></td>
                                 <td><?php esc_html_e('Custom short/full weekday labels (comma-separated starting from Sunday)', 'easy-appointments'); ?></td>
-                                <td><code>Sun..Sat</code></td>
+                                <td><code>WP locale</code></td>
                             </tr>
                             <tr>
                                 <td><code>month_names_short</code> / <code>month_names</code></td>
                                 <td><?php esc_html_e('Custom short/full month labels (comma-separated from January to December)', 'easy-appointments'); ?></td>
-                                <td><code>Jan..Dec</code></td>
+                                <td><code>WP locale</code></td>
                             </tr>
                         </tbody>
                     </table>
