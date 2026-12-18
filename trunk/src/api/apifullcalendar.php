@@ -583,7 +583,12 @@ class EasyEAApiFullCalendar
                         <p><strong><?php esc_html_e('Service:', 'easy-appointments'); ?></strong> <?php echo esc_html($app['service_name'] . ' ' . $app['service_price'] . '€'); ?></p>
                         <p><strong><?php esc_html_e('Worker:', 'easy-appointments'); ?></strong> <?php echo esc_html($app['worker_name']); ?></p>
                         <p><strong><?php esc_html_e('Price:', 'easy-appointments'); ?></strong> <?php echo esc_html($app['price'] . '€'); ?></p>
-                        <p><strong><?php esc_html_e('Date and Time:', 'easy-appointments'); ?></strong> <?php echo esc_html(date_i18n('d/m/Y H:i', strtotime($app['date'] . ' ' . $app['start']))); ?></p>
+                        <?php
+                        $wp_date_format = get_option('date_format', 'd/m/Y');
+                        $wp_time_format = get_option('time_format', 'H:i');
+                        $dt_format      = trim(($wp_date_format ? $wp_date_format : 'd/m/Y') . ' ' . ($wp_time_format ? $wp_time_format : 'H:i'));
+                        ?>
+                        <p><strong><?php esc_html_e('Date and Time:', 'easy-appointments'); ?></strong> <?php echo esc_html(date_i18n($dt_format, strtotime($app['date'] . ' ' . $app['start']))); ?></p>
 
                         <input type="hidden" name="appointment_id" value="<?php echo (int) $app['id']; ?>" />
 

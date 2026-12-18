@@ -301,6 +301,10 @@ class EasyEAFullCalendar
             'min_date'             => null,
             'max_date'             => null,
             'time_format'          => $this->get_time_format_by_locale($this->options->get_option_value('time_format')),
+            'month_time_format'    => null,
+            'week_time_format'     => null,
+            'day_time_format'      => null,
+            'list_time_format'     => null,
             'display_event_end'    => '0',
             'hide_cancelled'        => '0',
             'show_remaining_slots' => '0',
@@ -342,6 +346,10 @@ class EasyEAFullCalendar
 
         $format_keys = array(
             'time_format',
+            'month_time_format',
+            'week_time_format',
+            'day_time_format',
+            'list_time_format',
             'month_header_format',
             'week_header_format',
             'day_header_format',
@@ -520,6 +528,21 @@ class EasyEAFullCalendar
         if ($raw_params['list_header_format'] !== null) {
             $views_config['list'] = array('titleFormat' => (string) $raw_params['list_header_format']);
         }
+        if ($raw_params['month_time_format'] !== null) {
+            $views_config['month']['timeFormat'] = (string) $raw_params['month_time_format'];
+        }
+        if ($raw_params['week_time_format'] !== null) {
+            $views_config['week']['timeFormat'] = (string) $raw_params['week_time_format'];
+        }
+        if ($raw_params['day_time_format'] !== null) {
+            $views_config['day']['timeFormat'] = (string) $raw_params['day_time_format'];
+        }
+        if ($raw_params['list_time_format'] !== null) {
+            if (!isset($views_config['list'])) {
+                $views_config['list'] = array();
+            }
+            $views_config['list']['timeFormat'] = (string) $raw_params['list_time_format'];
+        }
         $views_json = wp_json_encode($views_config);
 
         $extra_fc_props = '';
@@ -590,7 +613,7 @@ class EasyEAFullCalendar
             "isRTL: {$is_rtl}," .
             "defaultView: '{$code_params['default_view']}'," .
             "showNonCurrentDates: false," .
-            "timeFormat: '{$code_params['time_format']}'," .
+            "timeFormat: " . wp_json_encode((string) $raw_params['time_format']) . "," .
             "{$extra_fc_props}" .
             "displayEventEnd: {$display_end_time}," .
             "weekNumbers: {$show_week_numbers}," .
@@ -725,6 +748,10 @@ class EasyEAFullCalendar
             'views'              => (string) $params['views'],
             'isRTL'              => ($params['rtl'] === '1'),
             'timeFormat'         => (string) $params['time_format'],
+            'monthTimeFormat'    => $params['month_time_format'],
+            'weekTimeFormat'     => $params['week_time_format'],
+            'dayTimeFormat'      => $params['day_time_format'],
+            'listTimeFormat'     => $params['list_time_format'],
             'displayEventEnd'    => !empty($params['display_event_end']),
             'weekNumbers'        => ($params['show_week'] === '1'),
             'firstDay'           => (int) $params['start_of_week'],

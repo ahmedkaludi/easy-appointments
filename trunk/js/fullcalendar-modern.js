@@ -196,6 +196,13 @@
             if (cfg.weekColumnHeaderFormat) fcViews.week.columnHeaderFormat = cfg.weekColumnHeaderFormat;
             if (cfg.dayColumnHeaderFormat) fcViews.day.columnHeaderFormat = cfg.dayColumnHeaderFormat;
             if (cfg.listHeaderFormat) fcViews.list = { titleFormat: cfg.listHeaderFormat };
+            if (cfg.monthTimeFormat) fcViews.month.timeFormat = cfg.monthTimeFormat;
+            if (cfg.weekTimeFormat) fcViews.week.timeFormat = cfg.weekTimeFormat;
+            if (cfg.dayTimeFormat) fcViews.day.timeFormat = cfg.dayTimeFormat;
+            if (cfg.listTimeFormat) {
+                fcViews.list = fcViews.list || {};
+                fcViews.list.timeFormat = cfg.listTimeFormat;
+            }
 
             var fcOpts = {
                 header: false,
@@ -245,13 +252,14 @@
                         $(this).toggleClass('is-active', $(this).data('view') === view.name);
                     });
                 },
-                eventRender: function (event, element) {
+                eventRender: function (event, element, view) {
                     var statusClass = STATUS_CLASSES[event.status] || 'ea-evt-reserved';
                     element.addClass(statusClass);
                     element.attr('data-status', event.status || '');
                     element.attr('data-search', (event.title || '').toLowerCase());
 
-                    var startText = event.start ? moment(event.start).format(cfg.timeFormat || 'H:mm') : '';
+                    var activeTimeFormat = (view && typeof view.opt === 'function' && view.opt('timeFormat')) || cfg.timeFormat || 'H:mm';
+                    var startText = event.start ? moment(event.start).format(activeTimeFormat) : '';
                     element.attr('title', (startText ? startText + ' — ' : '') + (event.title || ''));
 
                     if (cfg.serviceColor && event.color) {

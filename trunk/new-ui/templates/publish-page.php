@@ -758,8 +758,28 @@ if (!defined('WPINC')) {
                             </tr>
                             <tr>
                                 <td><code>time_format</code></td>
-                                <td><?php esc_html_e('Event time format (e.g., "H:mm", "HH:mm", "h:mm a")', 'easy-appointments'); ?></td>
+                                <td><?php esc_html_e('Global event time format across all views (e.g., "H:mm", "H(:mm)", "h:mm a", "h(:mm)t")', 'easy-appointments'); ?></td>
                                 <td><code>H:mm / h:mm a</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>month_time_format</code></td>
+                                <td><?php esc_html_e('Event time format in Month view (e.g., "h(:mm)t", "H(:mm)")', 'easy-appointments'); ?></td>
+                                <td><code>time_format</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>week_time_format</code></td>
+                                <td><?php esc_html_e('Event time format in Week views (e.g., "h:mm", "H:mm")', 'easy-appointments'); ?></td>
+                                <td><code>time_format</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>day_time_format</code></td>
+                                <td><?php esc_html_e('Event time format in Day views (e.g., "h:mm a", "HH:mm")', 'easy-appointments'); ?></td>
+                                <td><code>time_format</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>list_time_format</code></td>
+                                <td><?php esc_html_e('Event time format in List views (e.g., "h:mm a", "HH:mm")', 'easy-appointments'); ?></td>
+                                <td><code>time_format</code></td>
                             </tr>
                             <tr>
                                 <td><code>display_event_time</code></td>
