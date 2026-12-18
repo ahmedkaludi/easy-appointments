@@ -2286,6 +2286,27 @@
             return parsedUrl;
         },
 
+        setSubmittingState: function (isLoading) {
+            var $submitBtn = this.$element.find('.ea-submit, .booking-button');
+            var $navControls = this.$element.find('.ea-cancel, .ea-wizard-btn-back, .ea-sidebar-btn-back, .ea-wizard-btn-next, .ea-sidebar-btn-next, .ea-wizard-step-item, .ea-sidebar-tab-item');
+
+            if (isLoading) {
+                this.isSubmitting = true;
+                if (!$submitBtn.hasClass('ea-loading')) {
+                    $submitBtn.data('eaOrigHtml', $submitBtn.html());
+                }
+                $submitBtn
+                    .prop('disabled', true)
+                    .addClass('ea-loading')
+                    .html('<span class="ea-btn-spinner" aria-hidden="true"></span><span>' + _.escape(ea_settings['trans.booking-in-progress'] || 'Booking...') + '</span>');
+                $navControls.prop('disabled', true).addClass('is-disabled').css('pointer-events', 'none');
+            } else {
+                this.isSubmitting = false;
+                var origHtml = $submitBtn.data('eaOrigHtml') || _.escape(ea_settings['trans.submit_button_text'] || ea_settings['trans.submit'] || ea_settings['trans.book-appointment'] || 'Book appointment');
+                $submitBtn.prop('disabled', false).removeClass('ea-loading').html(origHtml);
+                $navControls.prop('disabled', false).removeClass('is-disabled').css('pointer-events', 'auto');
+            }
+        },
         /**
          * Comform appointment
          */
@@ -2316,13 +2337,7 @@
                 return;
             }
 
-            plugin.isSubmitting = true;
-
-            var $submitBtn = this.$element.find('.ea-submit, .booking-button');
-            $submitBtn.prop('disabled', true).addClass('ea-loading').html('<span class="ea-btn-spinner"></span><span>' + (ea_settings['trans.booking-in-progress'] || 'Booking...') + '</span>');
-
-            var $navControls = plugin.$element.find('.ea-cancel, .ea-wizard-btn-back, .ea-sidebar-btn-back, .ea-wizard-btn-next, .ea-sidebar-btn-next, .ea-wizard-step-item, .ea-sidebar-tab-item');
-            $navControls.prop('disabled', true).addClass('is-disabled').css('pointer-events', 'none');
+            plugin.setSubmittingState(true);
 
             // make pre reservation
             var options = {
@@ -2351,10 +2366,10 @@
                 plugin.isSubmitting = false;
 
                 // Remove loader spinner, update button text to Booked, and hide cancel & wizard / sidebar nav buttons
-                jQuery('.ea-submit, .booking-button')
+                plugin.$element.find('.ea-submit, .booking-button')
                     .removeClass('ea-loading')
                     .prop('disabled', true)
-                    .html('<span>' + (ea_settings['trans.booked'] || 'Booked') + '</span>');
+                    .html('<span>' + _.escape(ea_settings['trans.booked'] || 'Booked') + '</span>');
                 jQuery('.ea-cancel, .ea-wizard-btn-back, .ea-wizard-btn-next, .ea-wizard-nav, .ea-sidebar-btn-back, .ea-sidebar-btn-next, .ea-sidebar-nav, .ea-sidebar-nav-wrap, .ea-sidebar-header, #ea-service-description, .ea-service-description, .ea-service-description-wrap').hide();
                 plugin.$element.find('.ea-cancel, .ea-wizard-btn-back, .ea-wizard-btn-next, .ea-wizard-nav, .ea-sidebar-btn-back, .ea-sidebar-btn-next, .ea-sidebar-nav, .ea-sidebar-nav-wrap, .ea-sidebar-header').hide();
                 plugin.$element.find('#ea-service-description, .ea-service-description, .ea-service-description-wrap').empty().hide();
@@ -2485,12 +2500,10 @@
                 }
                 plugin._isRetrying = false;
 
-                var $navControls = plugin.$element.find('.ea-cancel, .ea-wizard-btn-back, .ea-sidebar-btn-back, .ea-wizard-btn-next, .ea-sidebar-btn-next, .ea-wizard-step-item, .ea-sidebar-tab-item');
-                $navControls.prop('disabled', false).removeClass('is-disabled').css('pointer-events', 'auto');
                 if (response && response.responseJSON && response.responseJSON.message) {
                     alert(response.responseJSON.message);                    
                 }
-                this.$element.find('.ea-submit, .booking-button').prop('disabled', false).removeClass('ea-loading').html(ea_settings['trans.submit_button_text'] || ea_settings['trans.submit'] || ea_settings['trans.book-appointment'] || 'Book appointment');
+                plugin.setSubmittingState(false);
             }, plugin));
         },
 
@@ -2520,13 +2533,7 @@
                 return;
             }
 
-            plugin.isSubmitting = true;
-
-            var $submitBtn = this.$element.find('.ea-submit, .booking-button');
-            $submitBtn.prop('disabled', true).addClass('ea-loading').html('<span class="ea-btn-spinner"></span><span>' + (ea_settings['trans.booking-in-progress'] || 'Booking...') + '</span>');
-
-            var $navControls = plugin.$element.find('.ea-cancel, .ea-wizard-btn-back, .ea-sidebar-btn-back, .ea-wizard-btn-next, .ea-sidebar-btn-next, .ea-wizard-step-item, .ea-sidebar-tab-item');
-            $navControls.prop('disabled', true).addClass('is-disabled').css('pointer-events', 'none');
+            plugin.setSubmittingState(true);
 
             // make pre reservation
             var options = {
@@ -2569,14 +2576,11 @@
                         jQuery.get(ea_ajaxurl, options, function (response) {
                             if (!response || !response.id) {
                                 plugin.res_app = null;
-                                plugin.isSubmitting = false;
                                 plugin._isRetrying = false;
-                                var $navControls = plugin.$element.find('.ea-cancel, .ea-wizard-btn-back, .ea-sidebar-btn-back, .ea-wizard-btn-next, .ea-sidebar-btn-next, .ea-wizard-step-item, .ea-sidebar-tab-item');
-                                $navControls.prop('disabled', false).removeClass('is-disabled').css('pointer-events', 'auto');
                                 if (response && response.message) {
                                     alert(response.message);
                                 }
-                                plugin.$element.find('.ea-submit, .booking-button').prop('disabled', false).removeClass('ea-loading').html(ea_settings['trans.submit_button_text'] || ea_settings['trans.submit'] || ea_settings['trans.book-appointment'] || 'Book appointment');
+                                plugin.setSubmittingState(false);
                                 return;
                             }
                             plugin.res_app = response.id;
@@ -2585,14 +2589,11 @@
                         }, 'json')
                             .fail(jQuery.proxy(function (response) {
                                 plugin.res_app = null;
-                                plugin.isSubmitting = false;
                                 plugin._isRetrying = false;
-                                var $navControls = plugin.$element.find('.ea-cancel, .ea-wizard-btn-back, .ea-sidebar-btn-back, .ea-wizard-btn-next, .ea-sidebar-btn-next, .ea-wizard-step-item, .ea-sidebar-tab-item');
-                                $navControls.prop('disabled', false).removeClass('is-disabled').css('pointer-events', 'auto');
                                 if (response.responseJSON && response.responseJSON.message) {
                                     alert(response.responseJSON.message);
                                 }
-                                this.$element.find('.ea-submit, .booking-button').prop('disabled', false).removeClass('ea-loading').html(ea_settings['trans.submit_button_text'] || ea_settings['trans.submit'] || ea_settings['trans.book-appointment'] || 'Book appointment');
+                                plugin.setSubmittingState(false);
                             }, plugin))
                             .always(jQuery.proxy(function () {
                                 plugin.removeLoader();
@@ -2604,14 +2605,11 @@
                         jQuery.get(ea_ajaxurl, options, function (response) {
                             if (!response || !response.id) {
                                 plugin.res_app = null;
-                                plugin.isSubmitting = false;
                                 plugin._isRetrying = false;
-                                var $navControls = plugin.$element.find('.ea-cancel, .ea-wizard-btn-back, .ea-sidebar-btn-back, .ea-wizard-btn-next, .ea-sidebar-btn-next, .ea-wizard-step-item, .ea-sidebar-tab-item');
-                                $navControls.prop('disabled', false).removeClass('is-disabled').css('pointer-events', 'auto');
                                 if (response && response.message) {
                                     alert(response.message);
                                 }
-                                plugin.$element.find('.ea-submit, .booking-button').prop('disabled', false).removeClass('ea-loading').html(ea_settings['trans.submit_button_text'] || ea_settings['trans.submit'] || ea_settings['trans.book-appointment'] || 'Book appointment');
+                                plugin.setSubmittingState(false);
                                 return;
                             }
                             plugin.res_app = response.id;
@@ -2620,14 +2618,11 @@
                         }, 'json')
                         .fail(jQuery.proxy(function (response) {
                             plugin.res_app = null;
-                            plugin.isSubmitting = false;
                             plugin._isRetrying = false;
-                            var $navControls = plugin.$element.find('.ea-cancel, .ea-wizard-btn-back, .ea-sidebar-btn-back, .ea-wizard-btn-next, .ea-sidebar-btn-next, .ea-wizard-step-item, .ea-sidebar-tab-item');
-                            $navControls.prop('disabled', false).removeClass('is-disabled').css('pointer-events', 'auto');
                             if (response.responseJSON && response.responseJSON.message) {
                                 alert(response.responseJSON.message);
                             }
-                            this.$element.find('.ea-submit, .booking-button').prop('disabled', false).removeClass('ea-loading').html(ea_settings['trans.submit_button_text'] || ea_settings['trans.submit'] || ea_settings['trans.book-appointment'] || 'Book appointment');
+                            plugin.setSubmittingState(false);
                         }, plugin))
                         .always(jQuery.proxy(function () {
                             plugin.removeLoader();
@@ -2644,14 +2639,11 @@
             jQuery.get(ea_ajaxurl, options, function (response) {
                 if (!response || !response.id) {
                     plugin.res_app = null;
-                    plugin.isSubmitting = false;
                     plugin._isRetrying = false;
-                    var $navControls = plugin.$element.find('.ea-cancel, .ea-wizard-btn-back, .ea-sidebar-btn-back, .ea-wizard-btn-next, .ea-sidebar-btn-next, .ea-wizard-step-item, .ea-sidebar-tab-item');
-                    $navControls.prop('disabled', false).removeClass('is-disabled').css('pointer-events', 'auto');
                     if (response && response.message) {
                         alert(response.message);
                     }
-                    plugin.$element.find('.ea-submit, .booking-button').prop('disabled', false).removeClass('ea-loading').html(ea_settings['trans.submit_button_text'] || ea_settings['trans.submit'] || ea_settings['trans.book-appointment'] || 'Book appointment');
+                    plugin.setSubmittingState(false);
                     return;
                 }
                 plugin.res_app = response.id;
@@ -2660,14 +2652,11 @@
             }, 'json')
             .fail(jQuery.proxy(function (response) {
                 plugin.res_app = null;
-                plugin.isSubmitting = false;
                 plugin._isRetrying = false;
-                var $navControls = plugin.$element.find('.ea-cancel, .ea-wizard-btn-back, .ea-sidebar-btn-back, .ea-wizard-btn-next, .ea-sidebar-btn-next, .ea-wizard-step-item, .ea-sidebar-tab-item');
-                $navControls.prop('disabled', false).removeClass('is-disabled').css('pointer-events', 'auto');
                 if (response.responseJSON && response.responseJSON.message) {
                     alert(response.responseJSON.message);
                 }
-                this.$element.find('.ea-submit, .booking-button').prop('disabled', false).removeClass('ea-loading').html(ea_settings['trans.submit_button_text'] || ea_settings['trans.submit'] || ea_settings['trans.book-appointment'] || 'Book appointment');
+                plugin.setSubmittingState(false);
             }, plugin))
             .always(jQuery.proxy(function () {
                 plugin.removeLoader();

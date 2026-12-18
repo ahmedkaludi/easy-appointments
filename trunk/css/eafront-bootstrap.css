@@ -620,3 +620,32 @@ body .ea-bootstrap label.error,
 .ea-file-status.is-success { color: #16a34a; font-weight: 500; }
 .ea-file-status.is-error { color: #dc2626; }
 .ea-file-remove { background: transparent; border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px 8px; font-size: 11.5px; color: #dc2626; cursor: pointer; }
+
+/* Button Loading Spinner State */
+.ea-submit.ea-loading,
+.booking-button.ea-loading {
+    pointer-events: none;
+    opacity: 0.85;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: not-allowed;
+}
+
+.ea-submit .ea-btn-spinner,
+.booking-button .ea-btn-spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: eaBtnSpinner 0.7s linear infinite;
+    flex-shrink: 0;
+}
+
+@keyframes eaBtnSpinner {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}

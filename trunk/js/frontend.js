@@ -1544,6 +1544,27 @@
                     this.removeLoader();
                 }, plugin));
         },
+        setSubmittingState: function (isLoading) {
+            var $submitBtn = this.$element.find('.ea-submit, .booking-button');
+            var $cancelBtn = this.$element.find('.ea-cancel');
+
+            if (isLoading) {
+                this.isSubmitting = true;
+                if (!$submitBtn.hasClass('ea-loading')) {
+                    $submitBtn.data('eaOrigHtml', $submitBtn.html());
+                }
+                $submitBtn
+                    .prop('disabled', true)
+                    .addClass('ea-loading')
+                    .html('<span class="ea-btn-spinner" aria-hidden="true"></span><span>' + _.escape(ea_settings['trans.booking-in-progress'] || 'Booking...') + '</span>');
+                $cancelBtn.prop('disabled', true).addClass('is-disabled');
+            } else {
+                this.isSubmitting = false;
+                var origHtml = $submitBtn.data('eaOrigHtml') || _.escape(ea_settings['trans.submit_button_text'] || ea_settings['trans.submit'] || ea_settings['trans.book-appointment'] || 'Book appointment');
+                $submitBtn.prop('disabled', false).removeClass('ea-loading').html(origHtml);
+                $cancelBtn.prop('disabled', false).removeClass('is-disabled');
+            }
+        },
         /**
          * Comform appointment
          */
@@ -1574,9 +1595,7 @@
                 return;
             }
 
-            plugin.isSubmitting = true;
-
-            this.$element.find('.ea-submit').prop('disabled', true);
+            plugin.setSubmittingState(true);
 
             // make pre reservation
             var options = {
@@ -1597,10 +1616,10 @@
                 plugin.isSubmitting = false;
 
                 // Remove loader spinner, update button text to Booked, and hide cancel button
-                jQuery('.ea-submit, .booking-button')
+                plugin.$element.find('.ea-submit, .booking-button')
                     .removeClass('ea-loading')
                     .prop('disabled', true)
-                    .html('<span>' + (ea_settings['trans.booked'] || 'Booked') + '</span>');
+                    .html('<span>' + _.escape(ea_settings['trans.booked'] || 'Booked') + '</span>');
                 jQuery('.ea-cancel, #ea-service-description, .ea-service-description, .ea-service-description-wrap').hide();
                 plugin.$element.find('.ea-cancel').hide();
                 plugin.$element.find('#ea-service-description, .ea-service-description, .ea-service-description-wrap').empty().hide();
@@ -1692,7 +1711,7 @@
                     if (response && response.responseJSON && response.responseJSON.message) {
                         alert(response.responseJSON.message);
                     }
-                    this.$element.find('.ea-submit').prop('disabled', false);
+                    plugin.setSubmittingState(false);
                 }, plugin));
         },
         singleConformation: function (event) {
@@ -1716,9 +1735,7 @@
                 return;
             }
 
-            plugin.isSubmitting = true;
-
-            this.$element.find('.ea-submit').prop('disabled', true);
+            plugin.setSubmittingState(true);
 
             // make pre reservation
             var options = {
@@ -1741,12 +1758,11 @@
             jQuery.get(ea_ajaxurl, options, function (response) {
                 if (!response || !response.id) {
                     plugin.res_app = null;
-                    plugin.isSubmitting = false;
                     plugin._isRetrying = false;
                     if (response && response.message) {
                         alert(response.message);
                     }
-                    plugin.$element.find('.ea-submit').prop('disabled', false);
+                    plugin.setSubmittingState(false);
                     return;
                 }
                 plugin.res_app = response.id;
@@ -1756,12 +1772,11 @@
             }, 'json')
                 .fail(jQuery.proxy(function (response) {
                     plugin.res_app = null;
-                    plugin.isSubmitting = false;
                     plugin._isRetrying = false;
                     if (response && response.responseJSON && response.responseJSON.message) {
                         alert(response.responseJSON.message);
                     }
-                    this.$element.find('.ea-submit').prop('disabled', false);
+                    plugin.setSubmittingState(false);
                 }, plugin))
                 .always(jQuery.proxy(function () {
                     this.removeLoader();
