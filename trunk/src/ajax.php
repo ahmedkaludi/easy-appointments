@@ -1635,21 +1635,21 @@ class EAAjax
         $multiple_allowed = intval($this->options->get_option_value('is_multiple_booking_allowed', 0));
         $has_range = (!empty($data['end']) && $multiple_allowed === 1);
 
-        // sanitize input keys
+        // sanitize input keys (exclude server-owned fields like user, created, status, price, ip, session)
         $dont_remove = array(
             'location','service','worker','name','email','phone',
-            'date','start','end','end_date','description','status',
-            'user','created','price','ip','session'
+            'date','start','end','end_date','description'
         );
 
         foreach ($data as $key => $rem) {
-            if (!in_array($key, $dont_remove)) unset($data[$key]);
+            if (!in_array($key, $dont_remove, true)) unset($data[$key]);
         }
 
         // Unauthenticated pre-reservations must always create a new row
         unset($data['id']);
         $data['id'] = null;
         unset($data['action']);
+        $data['user'] = is_user_logged_in() ? get_current_user_id() : null;
 
         $block_time = (int)$this->options->get_option_value('block.time', 0);
 
@@ -1702,7 +1702,7 @@ class EAAjax
                 $single_data['status'] = 'reservation';
                 $single_data['ip'] = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '';
                 $single_data['session'] = session_id();
-                if (is_user_logged_in()) $single_data['user'] = get_current_user_id();
+                $single_data['user'] = is_user_logged_in() ? get_current_user_id() : null;
 
                 $resp = $this->models->replace($table, $single_data, true);
                 if ($resp && isset($resp->id)) {
@@ -1793,7 +1793,7 @@ class EAAjax
         $data['ip'] = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
         $data['session'] = session_id();
 
-        if (is_user_logged_in()) $data['user'] = get_current_user_id();
+        $data['user'] = is_user_logged_in() ? get_current_user_id() : null;
 
         // EA validation
         $check = $this->logic->can_make_reservation($data);
@@ -1822,7 +1822,7 @@ class EAAjax
         $table = 'ea_appointments';
         $allowed = array(
             'location', 'worker', 'name', 'email', 'phone',
-            'date', 'start', 'end_date', 'description', 'user', 'created'
+            'date', 'start', 'end_date', 'description'
         );
 
         $base = array();
@@ -1869,9 +1869,7 @@ class EAAjax
         $base['status']  = 'reservation';
         $base['ip']      = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '';
         $base['session'] = session_id();
-        if (is_user_logged_in()) {
-            $base['user'] = get_current_user_id();
-        }
+        $base['user']    = is_user_logged_in() ? get_current_user_id() : null;
 
         $check_data = $base;
         $check_data['service'] = $service_ids[0];
@@ -1951,12 +1949,12 @@ class EAAjax
         $data = $_GET;
 
         $allowed_keys = array(
-            'id', 'location', 'service', 'worker', 'name', 'email', 'phone', 'date', 'start', 'end', 'end_date',
-            'description', 'status', 'user', 'created', 'price', 'ip', 'session', 'repeat_booking', 'recurrence_id','repeat_start_date', 'repeat_end_date'
+            'location', 'service', 'worker', 'name', 'email', 'phone', 'date', 'start', 'end', 'end_date',
+            'description', 'repeat_booking', 'recurrence_id', 'repeat_start_date', 'repeat_end_date'
         );
 
         foreach ($data as $key => $value) {
-            if (!in_array($key, $allowed_keys)) {
+            if (!in_array($key, $allowed_keys, true)) {
                 unset($data[$key]);
             }
         }
@@ -1964,6 +1962,7 @@ class EAAjax
         unset($data['id']);
         $data['id'] = null;
         unset($data['action']);
+        $data['user'] = is_user_logged_in() ? get_current_user_id() : null;
 
         $block_time = (int)$this->options->get_option_value('block.time', 0);
 
@@ -1990,9 +1989,7 @@ class EAAjax
         $data['ip'] = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field( wp_unslash($_SERVER['REMOTE_ADDR'] ) ) : '';
         $data['session'] = session_id();
 
-        if (is_user_logged_in()) {
-            $data['user'] = get_current_user_id();
-        }
+        $data['user'] = is_user_logged_in() ? get_current_user_id() : null;
 
         $service = $this->models->get_row('ea_services', $data['service']);
         $data['price'] = $service->price;
@@ -2533,30 +2530,30 @@ class EAAjax
         $this->validate_nonce();
 
         $table = 'ea_appointments';
+        // Only read id and _hash so callers cannot overwrite arbitrary appointment columns (e.g. user, customer_id, price)
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce already validated
-        $data = $_GET;
+        $app_id = isset($_GET['id']) ? absint(wp_unslash($_GET['id'])) : 0;
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce already validated
+        $provided_hash = isset($_GET['_hash']) ? sanitize_text_field(wp_unslash($_GET['_hash'])) : '';
 
-        $hash = wp_hash($data['id']);
-        unset($data['action']);
-
-        if (!array_key_exists('_hash', $data) || $hash !== $data['_hash']) {
+        if ($app_id <= 0 || $provided_hash === '' || !hash_equals(wp_hash($app_id), $provided_hash)) {
             $this->send_err_json_result('{"err":"Invalid hash"}');
         }
 
-        unset($data['_hash']);
+        $appointment = $this->models->get_row($table, $app_id, ARRAY_A);
 
-        $data['status'] = 'abandoned';
-
-        $appointment = $this->models->get_row('ea_appointments', $data['id'], ARRAY_A);
-
-        // Merge data
-        foreach ($appointment as $key => $value) {
-            if (!array_key_exists($key, $data)) {
-                $data[$key] = $value;
-            }
+        if (empty($appointment) || !isset($appointment['status']) || $appointment['status'] !== 'reservation') {
+            $this->send_err_json_result('{"err":true}');
         }
 
-        $response = $this->models->replace($table, $data, true);
+        $remote_ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '';
+        if (!empty($appointment['ip']) && $appointment['ip'] !== $remote_ip) {
+            $this->send_err_json_result('{"err":true}');
+        }
+
+        $appointment['status'] = 'abandoned';
+
+        $response = $this->models->replace($table, $appointment, true);
 
         if ($response == false) {
             $this->send_err_json_result('{"err":true}');
@@ -2571,8 +2568,10 @@ class EAAjax
                 ARRAY_A
             );
             foreach ($siblings as $sibling) {
-                $sibling['status'] = 'abandoned';
-                $this->models->replace($table, $sibling, true);
+                if (isset($sibling['status']) && $sibling['status'] === 'reservation') {
+                    $sibling['status'] = 'abandoned';
+                    $this->models->replace($table, $sibling, true);
+                }
             }
         }
 
