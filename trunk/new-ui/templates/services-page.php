@@ -75,6 +75,7 @@ if (!defined('WPINC')) {
                             <th><?php esc_html_e('Price', 'easy-appointments'); ?></th>
                             <th><?php esc_html_e('Color', 'easy-appointments'); ?></th>
                             <th><?php esc_html_e('Connections', 'easy-appointments'); ?></th>
+                            <th><a href="#" class="ea-mnui-set-sort" data-key="is_active"><?php esc_html_e('Status', 'easy-appointments'); ?></a></th>
                             <th class="ea-mnui-col-actions"><?php esc_html_e('Actions', 'easy-appointments'); ?></th>
                         </tr>
                     </thead>
@@ -160,6 +161,15 @@ if (!defined('WPINC')) {
                     <label for="ea-mnui-input-price"><?php esc_html_e('Price', 'easy-appointments'); ?> <span class="ea-mnui-required">*</span></label>
                     <input type="number" id="ea-mnui-input-price" data-prop="price" min="0" step="0.01" required>
                     <div class="ea-mnui-field-error"><?php esc_html_e('Valid price is required.', 'easy-appointments'); ?></div>
+                </div>
+
+                <div class="ea-mnui-field" data-field="is_active">
+                    <label for="ea-mnui-input-is_active"><?php esc_html_e('Status', 'easy-appointments'); ?></label>
+                    <select id="ea-mnui-input-is_active" data-prop="is_active">
+                        <option value="1"><?php esc_html_e('Enabled', 'easy-appointments'); ?></option>
+                        <option value="0"><?php esc_html_e('Disabled', 'easy-appointments'); ?></option>
+                    </select>
+                    <p class="ea-mnui-field-hint"><?php esc_html_e('Disabled services cannot be selected or booked on the frontend.', 'easy-appointments'); ?></p>
                 </div>
 
                 <!-- Color picker -->

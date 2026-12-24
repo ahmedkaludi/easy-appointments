@@ -1884,7 +1884,7 @@ class EAAjax
 
         foreach ($service_ids as $sid) {
             $svc = $this->models->get_row('ea_services', $sid);
-            if (!$svc || (int) $svc->duration <= 0) {
+            if (!$svc || (int) $svc->duration <= 0 || (isset($svc->is_active) && (int) $svc->is_active === 0)) {
                 $this->rollback_reservations($created_rows);
                 $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Invalid service', 'easy-appointments'))));
             }
@@ -3610,7 +3610,7 @@ class EAAjax
                 $sortDir = strtoupper($_POST['sortDir']) === 'ASC' ? 'ASC' : 'DESC';
             }
 
-            $allowed_columns = array('id', 'name', 'duration', 'slot_step', 'block_before', 'block_after', 'daily_limit', 'price', 'advance_booking_days', 'description', 'sequence');
+            $allowed_columns = array('id', 'name', 'duration', 'slot_step', 'block_before', 'block_after', 'daily_limit', 'price', 'advance_booking_days', 'description', 'sequence', 'is_active');
             if (!in_array($sortBy, $allowed_columns, true)) {
                 $sortBy = 'id';
             }
@@ -4827,12 +4827,19 @@ class EAAjax
                         }
                     }
                 }
-                if ($table === 'ea_services' && $this->type === 'NEW' && !isset($data['sequence'])) {
-                    global $wpdb;
-                    $services_table = $wpdb->prefix . 'ea_services';
-                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Reading max sequence from custom services table.
-                    $max_sequence     = (int) $wpdb->get_var("SELECT COALESCE(MAX(sequence), 0) FROM {$services_table}");
-                    $data['sequence'] = $max_sequence + 1;
+                if ($table === 'ea_services') {
+                    if (array_key_exists('is_active', $data)) {
+                        $data['is_active'] = ((int) $data['is_active']) ? 1 : 0;
+                    } elseif ($this->type === 'NEW') {
+                        $data['is_active'] = 1;
+                    }
+                    if ($this->type === 'NEW' && !isset($data['sequence'])) {
+                        global $wpdb;
+                        $services_table = $wpdb->prefix . 'ea_services';
+                        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Reading max sequence from custom services table.
+                        $max_sequence     = (int) $wpdb->get_var("SELECT COALESCE(MAX(sequence), 0) FROM {$services_table}");
+                        $data['sequence'] = $max_sequence + 1;
+                    }
                 }
                 $response = $this->models->replace($table, $data, true);
                 if ($table === 'ea_staff' && !empty($response->id)) {

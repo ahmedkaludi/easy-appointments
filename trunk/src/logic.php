@@ -316,7 +316,7 @@ class EALogic
 
         foreach ($service_ids as $sid) {
             $svc = $this->get_service($sid);
-            if (empty($svc) || (int) $svc->duration <= 0) {
+            if (empty($svc) || (int) $svc->duration <= 0 || (isset($svc->is_active) && (int) $svc->is_active === 0)) {
                 return array();
             }
             $services[] = $svc;
@@ -521,6 +521,10 @@ class EALogic
 
         $working_hours = array();
         $serviceObj = $this->get_service($service);
+
+        if (empty($serviceObj) || (isset($serviceObj->is_active) && (int) $serviceObj->is_active === 0)) {
+            return array();
+        }
 
         $day_name_map = [
             'Sunday' => 0, 'Monday' => 1, 'Tuesday' => 2,

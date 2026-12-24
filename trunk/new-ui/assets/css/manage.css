@@ -2265,3 +2265,23 @@ body.wp-admin #ui-datepicker-div.ea-timepicker-only .ui-datepicker-header,
     border-bottom: 1px dashed var(--ea-blue) !important;
     padding: 0 !important;
 }
+
+.ea-mnui-row-disabled td {
+    opacity: 0.65;
+}
+
+.ea-mnui-status-toggle {
+    cursor: pointer;
+    font-family: inherit;
+    line-height: 1.4;
+    transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.ea-mnui-status-toggle:hover:not(:disabled) {
+    opacity: 0.85;
+}
+
+.ea-mnui-status-toggle:disabled {
+    cursor: wait;
+    opacity: 0.6;
+}

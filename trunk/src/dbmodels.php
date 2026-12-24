@@ -455,7 +455,8 @@ class EADBModels
 
     public function get_next($options, $order = '')
     {
-        $table_name = $this->wpdb->prefix . 'ea_connections';
+        $table_name     = $this->wpdb->prefix . 'ea_connections';
+        $services_table = $this->wpdb->prefix . 'ea_services';
 
         $options['next'] = $this->table_columns->validate_next_step($options['next']);
 
@@ -481,7 +482,7 @@ class EADBModels
 
                 if (!empty($ids)) {
 
-                    $vars .= " AND $key IN (" . implode(',', $ids) . ")";
+                    $vars .= " AND c.$key IN (" . implode(',', $ids) . ")";
                     if ($allow_multiple_services && $options['next'] !== 'service' && count($ids) > 1) {
                         $multi_service_count = count($ids);
                     }
@@ -495,11 +496,11 @@ class EADBModels
             // =========================
             if (is_numeric($value)) {
 
-                $vars .= " AND $key=%d";
+                $vars .= " AND c.$key=%d";
 
             } else {
 
-                $vars .= " AND $key=%s";
+                $vars .= " AND c.$key=%s";
             }
 
             $values[] = $value;
@@ -510,13 +511,13 @@ class EADBModels
             // Require workers/locations with active connections for ALL selected services
             // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
             $query = $this->wpdb->prepare(
-                "SELECT {$options['next']} FROM $table_name WHERE is_working=1 AND (day_to IS NULL OR CAST(day_to AS CHAR) = '' OR CAST(day_to AS CHAR) = '0000-00-00' OR day_to >= %s)$vars GROUP BY {$options['next']} HAVING COUNT(DISTINCT service) = %d",
+                "SELECT c.{$options['next']} FROM $table_name c INNER JOIN $services_table svc ON (svc.id = c.service) WHERE c.is_working=1 AND svc.is_active=1 AND (c.day_to IS NULL OR CAST(c.day_to AS CHAR) = '' OR CAST(c.day_to AS CHAR) = '0000-00-00' OR c.day_to >= %s)$vars GROUP BY c.{$options['next']} HAVING COUNT(DISTINCT c.service) = %d",
                 array_merge(array($current_date), $values, array($multi_service_count))
             );
             // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
         } else {
             // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-            $query = $this->wpdb->prepare( "SELECT DISTINCT {$options['next']} FROM $table_name WHERE is_working=1 AND (day_to IS NULL OR CAST(day_to AS CHAR) = '' OR CAST(day_to AS CHAR) = '0000-00-00' OR day_to >= %s)$vars", array_merge(array($current_date), $values) );
+            $query = $this->wpdb->prepare( "SELECT DISTINCT c.{$options['next']} FROM $table_name c INNER JOIN $services_table svc ON (svc.id = c.service) WHERE c.is_working=1 AND svc.is_active=1 AND (c.day_to IS NULL OR CAST(c.day_to AS CHAR) = '' OR CAST(c.day_to AS CHAR) = '0000-00-00' OR c.day_to >= %s)$vars", array_merge(array($current_date), $values) );
         }
 
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.NotPrepared
@@ -665,13 +666,14 @@ class EADBModels
     {
         $table = $this->wpdb->prefix . $table_name;
         $connections = $this->wpdb->prefix . 'ea_connections';
+        $services_table = $this->wpdb->prefix . 'ea_services';
         $current_date = current_time('Y-m-d');
 
         $query = '';
 
         switch ($table_name) {
             case 'ea_locations':
-                $query  = "SELECT DISTINCT l.* FROM {$table} l INNER JOIN $connections c ON (l.id = c.location) WHERE c.is_working=1 AND (c.day_to IS NULL OR CAST(c.day_to AS CHAR) = '' OR CAST(c.day_to AS CHAR) = '0000-00-00' OR c.day_to >= '{$current_date}')";
+                $query  = "SELECT DISTINCT l.* FROM {$table} l INNER JOIN $connections c ON (l.id = c.location) INNER JOIN $services_table s ON (s.id = c.service) WHERE c.is_working=1 AND s.is_active=1 AND (c.day_to IS NULL OR CAST(c.day_to AS CHAR) = '' OR CAST(c.day_to AS CHAR) = '0000-00-00' OR c.day_to >= '{$current_date}')";
 
                 if (!empty($service_id)) {
 
@@ -705,7 +707,7 @@ class EADBModels
                 $query  = "SELECT DISTINCT s.* 
                         FROM {$table} s 
                         INNER JOIN $connections c ON (s.id = c.service) 
-                        WHERE c.is_working=1 AND (c.day_to IS NULL OR CAST(c.day_to AS CHAR) = '' OR CAST(c.day_to AS CHAR) = '0000-00-00' OR c.day_to >= '{$current_date}')";
+                        WHERE c.is_working=1 AND s.is_active=1 AND (c.day_to IS NULL OR CAST(c.day_to AS CHAR) = '' OR CAST(c.day_to AS CHAR) = '0000-00-00' OR c.day_to >= '{$current_date}')";
 
                 if (!empty($location_id) && is_numeric($location_id)) {
                     $query .= ' AND c.location=' . intval($location_id);
@@ -741,7 +743,7 @@ class EADBModels
 
                 break;
             case 'ea_staff':
-                $query  = "SELECT DISTINCT w.* FROM {$table} w INNER JOIN $connections c ON (w.id = c.worker) WHERE c.is_working=1 AND (c.day_to IS NULL OR CAST(c.day_to AS CHAR) = '' OR CAST(c.day_to AS CHAR) = '0000-00-00' OR c.day_to >= '{$current_date}')";
+                $query  = "SELECT DISTINCT w.* FROM {$table} w INNER JOIN $connections c ON (w.id = c.worker) INNER JOIN $services_table s ON (s.id = c.service) WHERE c.is_working=1 AND s.is_active=1 AND (c.day_to IS NULL OR CAST(c.day_to AS CHAR) = '' OR CAST(c.day_to AS CHAR) = '0000-00-00' OR c.day_to >= '{$current_date}')";
 
                 if (!empty($location_id) && is_numeric($location_id)) {
                     $query .= ' AND c.location=' . $location_id;

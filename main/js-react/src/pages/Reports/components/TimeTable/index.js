@@ -54,7 +54,8 @@ function getEventLabelOptions() {
 /**
  * We need first label as default
  */
-const defaultEventLabel = getEventLabelOptions().shift().value;
+const firstEventLabelOption = getEventLabelOptions().shift();
+const defaultEventLabel = firstEventLabelOption ? firstEventLabelOption.value : '';
 
 /**
  * Main component for calendar

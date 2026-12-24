@@ -48,7 +48,7 @@
         var $drawerForm = $('#ea-mnui-drawer-form');
         var $drawerOverlay = $('#ea-mnui-drawer-overlay');
 
-        var FIELDS = ['name', 'duration', 'slot_step', 'block_before', 'block_after', 'daily_limit', 'advance_booking_days', 'price', 'service_color', 'description'];
+        var FIELDS = ['name', 'duration', 'slot_step', 'block_before', 'block_after', 'daily_limit', 'advance_booking_days', 'price', 'service_color', 'is_active', 'description'];
         var SEARCH_FIELDS = ['id', 'name', 'duration', 'slot_step', 'price', 'service_color'];
 
         function escapeHtml(value) {
@@ -402,15 +402,28 @@
             syncSortableState();
         }
 
+        function isServiceActive(row) {
+            if (!row || row.is_active === undefined || row.is_active === null || row.is_active === '') {
+                return true;
+            }
+            return parseInt(row.is_active, 10) !== 0;
+        }
+
         function buildRow(row) {
             var isProcessing = processingId !== null && String(processingId) === String(row.id);
             var color = row.service_color || '#2563eb';
             var connCount = parseInt(row.connections_count, 10) || 0;
             var connBadgeClass = connCount > 0 ? 'ea-mnui-badge ea-mnui-badge-scheduled' : 'ea-mnui-badge ea-mnui-badge-inactive';
             var connTitle = (i18n.linkedConnectionsTooltip || '%d linked connection(s)').replace('%d', connCount);
+            var active = isServiceActive(row);
+            var statusBadgeClass = active ? 'ea-mnui-badge ea-mnui-badge-working' : 'ea-mnui-badge ea-mnui-badge-not-working';
+            var statusLabel = active ? (i18n.enabled || 'Enabled') : (i18n.disabled || 'Disabled');
+            var statusTitle = active
+                ? (i18n.clickToDisable || 'Click to disable for frontend booking')
+                : (i18n.clickToEnable || 'Click to enable for frontend booking');
 
             var $row = $(
-                '<tr class="ea-mnui-row" data-id="' + escapeHtml(row.id) + '">' +
+                '<tr class="ea-mnui-row' + (active ? '' : ' ea-mnui-row-disabled') + '" data-id="' + escapeHtml(row.id) + '">' +
                     '<td class="ea-mnui-col-check">' +
                         '<input type="checkbox" class="ea-mnui-row-check" data-id="' + escapeHtml(row.id) + '">' +
                     '</td>' +
@@ -438,6 +451,11 @@
                     '<td>' + escapeHtml(row.price || 0) + '</td>' +
                     '<td><span class="ea-mnui-color-dot" style="background-color:' + escapeHtml(color) + ';"></span></td>' +
                     '<td><span class="' + connBadgeClass + '" title="' + escapeHtml(connTitle) + '">' + escapeHtml(connCount) + '</span></td>' +
+                    '<td>' +
+                        '<button type="button" class="' + statusBadgeClass + ' ea-mnui-status-toggle"' + (isProcessing ? ' disabled' : '') + ' title="' + escapeHtml(statusTitle) + '">' +
+                            escapeHtml(statusLabel) +
+                        '</button>' +
+                    '</td>' +
                     '<td class="ea-mnui-col-actions">' +
                         '<button type="button" class="ea-mnui-icon-btn ea-mnui-edit" title="' + escapeHtml(i18n.edit) + '">' +
                             '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>' +
@@ -715,6 +733,9 @@
                 if (field === 'service_color' && !value) {
                     value = '#2563eb';
                 }
+                if (field === 'is_active') {
+                    value = isServiceActive(row) ? '1' : '0';
+                }
                 if (field === 'description') {
                     setDescriptionEditor(value);
                     return;
@@ -752,6 +773,73 @@
         $app.on('click', '.ea-mnui-edit', function () {
             var row = $(this).closest('tr').data('row');
             openDrawer(row);
+        });
+
+        $app.on('click', '.ea-mnui-status-toggle', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            var $btn = $(this);
+            var $tr = $btn.closest('tr');
+            var row = $tr.data('row');
+
+            if (!row || !row.id || $btn.is('[disabled]')) {
+                return;
+            }
+
+            var nextActive = isServiceActive(row) ? 0 : 1;
+            var isDisabling = nextActive === 0;
+            var confirmTitle = isDisabling
+                ? (i18n.disableService || 'Disable Service')
+                : (i18n.enableService || 'Enable Service');
+            var confirmMsg = (isDisabling
+                ? (i18n.confirmDisableService || 'Are you sure you want to disable "%s"? Customers will not be able to select or book it on the frontend.')
+                : (i18n.confirmEnableService || 'Are you sure you want to enable "%s"? Customers will be able to select and book it on the frontend.')
+            ).replace('%s', row.name || '');
+            var confirmLabel = isDisabling
+                ? (i18n.disable || 'Disable')
+                : (i18n.enable || 'Enable');
+
+            window.eaConfirm({
+                title: confirmTitle,
+                message: confirmMsg,
+                confirmLabel: confirmLabel,
+                cancelLabel: i18n.cancel || 'Cancel',
+                isDanger: isDisabling,
+                onConfirm: function () {
+                    processingId = row.id;
+                    render();
+                    showScreenLoader();
+
+                    var url = cfg.ajaxUrl + '?action=ea_service&id=' + encodeURIComponent(row.id) +
+                        '&_wpnonce=' + encodeURIComponent(cfg.restNonce) + '&_method=PUT';
+
+                    $.ajax({
+                        url: url,
+                        method: 'POST',
+                        contentType: 'application/json',
+                        dataType: 'json',
+                        data: JSON.stringify({ id: row.id, is_active: nextActive })
+                    }).done(function () {
+                        row.is_active = nextActive;
+                        $.each(services, function (i, item) {
+                            if (String(item.id) === String(row.id)) {
+                                item.is_active = nextActive;
+                                return false;
+                            }
+                        });
+                        processingId = null;
+                        hideScreenLoader();
+                        showNotice(nextActive ? (i18n.statusUpdatedEnabled || i18n.savedSuccess) : (i18n.statusUpdatedDisabled || i18n.savedSuccess));
+                        render();
+                    }).fail(function () {
+                        processingId = null;
+                        hideScreenLoader();
+                        showNotice(i18n.genericError);
+                        render();
+                    });
+                }
+            });
         });
 
         $app.on('dblclick', '.ea-mnui-row', function (e) {
@@ -849,6 +937,8 @@
                 if (field === 'duration' || field === 'slot_step' || field === 'block_before' ||
                     field === 'block_after' || field === 'daily_limit' || field === 'advance_booking_days') {
                     value = parseInt(value, 10) || 0;
+                } else if (field === 'is_active') {
+                    value = parseInt(value, 10) ? 1 : 0;
                 } else if (field === 'price') {
                     value = parseFloat(value) || 0;
                 }

@@ -216,6 +216,21 @@ class EA_Services_New_UI
                 'price'                 => esc_html__('Price', 'easy-appointments'),
                 'color'                 => esc_html__('Color', 'easy-appointments'),
                 'description'           => esc_html__('Description', 'easy-appointments'),
+                'status'                => esc_html__('Status', 'easy-appointments'),
+                'enabled'               => esc_html__('Enabled', 'easy-appointments'),
+                'disabled'              => esc_html__('Disabled', 'easy-appointments'),
+                'clickToDisable'        => esc_html__('Click to disable for frontend booking', 'easy-appointments'),
+                'clickToEnable'         => esc_html__('Click to enable for frontend booking', 'easy-appointments'),
+                'statusUpdatedEnabled'  => esc_html__('Service enabled for frontend booking.', 'easy-appointments'),
+                'statusUpdatedDisabled' => esc_html__('Service disabled for frontend booking.', 'easy-appointments'),
+                'disableService'        => esc_html__('Disable Service', 'easy-appointments'),
+                'enableService'         => esc_html__('Enable Service', 'easy-appointments'),
+                'disable'               => esc_html__('Disable', 'easy-appointments'),
+                'enable'                => esc_html__('Enable', 'easy-appointments'),
+                /* translators: %s: service name */
+                'confirmDisableService' => esc_html__('Are you sure you want to disable "%s"? Customers will not be able to select or book it on the frontend.', 'easy-appointments'),
+                /* translators: %s: service name */
+                'confirmEnableService'  => esc_html__('Are you sure you want to enable "%s"? Customers will be able to select and book it on the frontend.', 'easy-appointments'),
             ),
         );
     }

@@ -84,7 +84,8 @@ class EATableColumns
                 'block_after',
                 'daily_limit',
                 'price',
-                'advance_booking_days'
+                'advance_booking_days',
+                'is_active'
             ),
             'ea_options' => array(
                 'id',

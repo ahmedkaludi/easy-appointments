@@ -162,6 +162,7 @@ class EAInstallTools
             daily_limit int(11) DEFAULT 0,
             price decimal(10,2) DEFAULT NULL,
             advance_booking_days int(4) DEFAULT 0,
+            is_active tinyint(1) NOT NULL DEFAULT 1,
             description TEXT NULL,
             PRIMARY KEY (id)
         ) ' . $charset_collate . ';';
@@ -209,6 +210,7 @@ class EAInstallTools
         }
 
         $this->maybe_add_column($table_prefix . 'ea_services', 'description', 'TEXT NULL');
+        $this->maybe_add_column($table_prefix . 'ea_services', 'is_active', 'TINYINT(1) NOT NULL DEFAULT 1');
         $this->maybe_add_column($table_prefix . 'ea_connections', 'cancel_time', 'VARCHAR(20) DEFAULT NULL');
         $this->maybe_add_foreign_keys();
 
@@ -373,6 +375,16 @@ class EAInstallTools
 
         // Ensure default personal information fields exist if the table is empty on existing/imported installs.
         $this->ensure_default_meta_fields();
+
+        // Ensure ea_services.is_active exists on existing installs even without a DB version bump.
+        if (get_option('easy_ea_service_is_active_migrated') !== '1') {
+            $services_table = $table_prefix . 'ea_services';
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            if ($this->wpdb->get_var($this->wpdb->prepare('SHOW TABLES LIKE %s', $services_table)) === $services_table) {
+                $this->maybe_add_column($services_table, 'is_active', 'TINYINT(1) NOT NULL DEFAULT 1');
+                update_option('easy_ea_service_is_active_migrated', '1', true);
+            }
+        }
 
         // if it is already latest version
         if (version_compare($version, $this->easy_app_db_version, '=')) {
