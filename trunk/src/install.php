@@ -378,9 +378,10 @@ class EAInstallTools
 
         // Ensure ea_services.is_active exists on existing installs even without a DB version bump.
         if (get_option('easy_ea_service_is_active_migrated') !== '1') {
+            $wpdb = $this->wpdb;
             $services_table = $table_prefix . 'ea_services';
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-            if ($this->wpdb->get_var($this->wpdb->prepare('SHOW TABLES LIKE %s', $services_table)) === $services_table) {
+            if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($services_table))) === $services_table) {
                 $this->maybe_add_column($services_table, 'is_active', 'TINYINT(1) NOT NULL DEFAULT 1');
                 update_option('easy_ea_service_is_active_migrated', '1', true);
             }

@@ -884,13 +884,25 @@ class EALogic
     }
 
     /**
-     * Return WordPress site timezone when available, or null to fall back to default.
+     * Return WordPress site timezone in a WordPress 5.0+ compatible way.
      *
-     * @return DateTimeZone|null
+     * @return DateTimeZone
      */
     private function get_site_timezone()
     {
-        return function_exists('wp_timezone') ? wp_timezone() : null;
+        $timezone_string = get_option('timezone_string');
+        if (!empty($timezone_string)) {
+            return new DateTimeZone($timezone_string);
+        }
+
+        $offset   = (float) get_option('gmt_offset');
+        $hours    = (int) $offset;
+        $minutes  = $offset - $hours;
+        $sign     = ($offset < 0) ? '-' : '+';
+        $abs_hour = abs($hours);
+        $abs_mins = (int) round(abs($minutes * 60));
+
+        return new DateTimeZone(sprintf('%s%02d:%02d', $sign, $abs_hour, $abs_mins));
     }
 
     /**

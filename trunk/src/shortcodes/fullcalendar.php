@@ -181,18 +181,15 @@ class EasyEAFullCalendar
         // 'own' scope: expose only locations/services/workers present in the current user's own appointments.
         global $wpdb;
         $uid = get_current_user_id();
-        $app_table = $wpdb->prefix . 'ea_appointments';
-        $queries = array(
-            'locations' => $wpdb->prepare("SELECT DISTINCT t.id, t.name FROM {$wpdb->prefix}ea_locations t INNER JOIN {$app_table} a ON a.location = t.id WHERE a.user = %d ORDER BY t.name ASC", $uid), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-            'workers'   => $wpdb->prepare("SELECT DISTINCT t.id, t.name FROM {$wpdb->prefix}ea_staff t INNER JOIN {$app_table} a ON a.worker = t.id WHERE a.user = %d ORDER BY t.name ASC", $uid), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-            'services'  => $wpdb->prepare("SELECT DISTINCT t.id, t.name FROM {$wpdb->prefix}ea_services t INNER JOIN {$app_table} a ON a.service = t.id WHERE a.user = %d ORDER BY t.name ASC", $uid), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        );
 
-        $result = array();
-        foreach ($queries as $key => $sql) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
-            $result[$key] = $map_rows($wpdb->get_results($sql));
-        }
+        $result = array(
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            'locations' => $map_rows($wpdb->get_results($wpdb->prepare("SELECT DISTINCT t.id, t.name FROM {$wpdb->prefix}ea_locations t INNER JOIN {$wpdb->prefix}ea_appointments a ON a.location = t.id WHERE a.user = %d ORDER BY t.name ASC", $uid))),
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            'workers'   => $map_rows($wpdb->get_results($wpdb->prepare("SELECT DISTINCT t.id, t.name FROM {$wpdb->prefix}ea_staff t INNER JOIN {$wpdb->prefix}ea_appointments a ON a.worker = t.id WHERE a.user = %d ORDER BY t.name ASC", $uid))),
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            'services'  => $map_rows($wpdb->get_results($wpdb->prepare("SELECT DISTINCT t.id, t.name FROM {$wpdb->prefix}ea_services t INNER JOIN {$wpdb->prefix}ea_appointments a ON a.service = t.id WHERE a.user = %d ORDER BY t.name ASC", $uid))),
+        );
         return $result;
     }
 
