@@ -5,7 +5,7 @@ Tags: appointment, appointments, Booking, calendar, reservation
 Requires at least: 5.0
 Tested up to: 7.2
 Requires PHP: 5.3
-Stable tag: 4.0.7
+Stable tag: 4.0.8
 License: GPLv2
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -261,6 +261,21 @@ Terms of use and Policy : https://fullcalendar.io/license
 25. Admin panel - Report - Export page
 
 == Changelog ==
+
+= 4.0.8 (2026-12-28)
+* Added Enable/disable toggle for services in New UI (hides disabled services from frontend booking) #119
+* Added Send Test Email feature in Settings → Notifications #415
+* Added Linked connections count and pre-delete warnings for Services, Locations, and Employees in New UI #411 #414
+* Added Per-page selector and total record count across all New UI lists #410 #413
+* Added Drag-and-drop service ordering (sequence) in New UI Services list #409
+* Added Time format option for FullCalendar #47
+* Added Additional FullCalendar formatting options and Publish page documentation #72
+* Added Loading indicator when booking form is submitted #56
+* Added Translation support for FullCalendar shortcode #64
+* Improved Security hardening and Plugin Check compliance #416
+* Fixed Cancel link in FullCalendar popup opening in a new tab and redirecting to the home page #397
+* Fixed FullCalendar UI and related modal popup issues in New UI #408
+* Fixed Wrong/fuzzy Finnish translations (fi and fi_FI) #401
 
 = 4.0.7 (2026-12-11)
 * Added File custom field upload option #58
