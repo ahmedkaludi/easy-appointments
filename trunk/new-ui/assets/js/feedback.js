@@ -87,7 +87,11 @@
                 if ($emptyState.length) {
                     $emptyState.show();
                 } else {
-                    $tableBody.html('<tr id="ea-fb-empty-row"><td colspan="8">' + (i18n.noResults || 'No customer feedback found.') + '</td></tr>');
+                    $tableBody.empty().append(
+                        $('<tr id="ea-fb-empty-row"></tr>').append(
+                            $('<td colspan="8"></td>').text(i18n.noResults || 'No customer feedback found.')
+                        )
+                    );
                 }
                 $('#ea-mnui-pagination').empty();
                 $paginationContainer.hide();

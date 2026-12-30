@@ -35,7 +35,7 @@ class EASlotsLogic {
             $static_part = "SELECT * FROM {$table_name} WHERE 
                 {$this->PLACEHOLDER} AND 
                 date <= %s AND
-                end_date >= %s AND
+                (end_date >= %s OR (date = %s AND (end_date IS NULL OR end_date < date))) AND
                 id <> %d AND 
                 NOT (status = 'reservation' AND session = %s) AND
                 status NOT IN ('abandoned','canceled')";
@@ -43,7 +43,7 @@ class EASlotsLogic {
             $static_part = "SELECT * FROM {$table_name} WHERE 
                 {$this->PLACEHOLDER} AND 
                 date <= %s AND
-                end_date >= %s AND
+                (end_date >= %s OR (date = %s AND (end_date IS NULL OR end_date < date))) AND
                 id <> %d AND 
                 status NOT IN ('abandoned','canceled')";
         }
@@ -73,6 +73,7 @@ class EASlotsLogic {
                 break;
         }
 
+        $params[] = $day;
         $params[] = $day;
         $params[] = $day;
         $params[] = $app_id;

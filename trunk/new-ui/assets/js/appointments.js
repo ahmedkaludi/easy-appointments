@@ -928,7 +928,7 @@
          * ---------- Add / Edit / Clone drawer ----------
          */
         function optionsHtml(list, selectedId, placeholder) {
-            var html = '<option value="">' + placeholder + '</option>';
+            var html = '<option value="">' + escapeHtml(placeholder) + '</option>';
 
             $.each(list, function (i, item) {
                 var selected = String(item.id) === String(selectedId) ? ' selected' : '';

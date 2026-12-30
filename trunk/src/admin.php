@@ -686,8 +686,7 @@ class EAAdminPanel
             wp_enqueue_script('ea-compatibility-mode');
         }
 
-        wp_enqueue_script('ea-appointments');
-        $this->localize_ea_obj('ea-appointments');
+        wp_enqueue_script('jquery');
         wp_enqueue_style('ea-admin-css');
         wp_enqueue_style('jquery-style');
         wp_enqueue_style('time-picker');

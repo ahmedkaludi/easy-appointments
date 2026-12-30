@@ -668,16 +668,29 @@
                 var file = fileInput.files[0];
                 var parts = file.name.split('.');
                 var ext = parts.length > 1 ? parts.pop().toLowerCase() : 'FILE';
-                var safeName = (typeof window.eaEscapeHtml === 'function') ? window.eaEscapeHtml(file.name) : String(file.name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                var esc = (typeof window.eaEscapeHtml === 'function')
+                    ? window.eaEscapeHtml
+                    : function (v) {
+                        return String(v === undefined || v === null ? '' : v)
+                            .replace(/&/g, '&amp;')
+                            .replace(/</g, '&lt;')
+                            .replace(/>/g, '&gt;')
+                            .replace(/"/g, '&quot;')
+                            .replace(/'/g, '&#39;');
+                    };
+                var safeName = esc(file.name);
+                var safeExt = esc(ext);
+                var safeRemove = esc((eaNewSettingsUI.i18n && eaNewSettingsUI.i18n.removeFile) || (typeof i18n !== 'undefined' && i18n.removeFile) || 'Remove file');
                 var pillHtml = '<div class="ea-nsui-file-pill">' +
-                    '<span class="ea-nsui-file-badge">' + ext + '</span>' +
+                    '<span class="ea-nsui-file-badge">' + safeExt + '</span>' +
                     '<span class="ea-nsui-file-name" title="' + safeName + '">' + safeName + '</span>' +
                     '<span class="ea-nsui-file-size">(' + formatFileSize(file.size) + ')</span>' +
-                    '<button type="button" class="ea-nsui-file-clear" id="ea-nsui-file-clear" title="' + ((eaNewSettingsUI.i18n && eaNewSettingsUI.i18n.removeFile) || (typeof i18n !== 'undefined' && i18n.removeFile) || 'Remove file') + '">&times;</button>' +
+                    '<button type="button" class="ea-nsui-file-clear" id="ea-nsui-file-clear" title="' + safeRemove + '">&times;</button>' +
                     '</div>';
                 $info.html(pillHtml);
             } else {
-                $info.html('<span class="ea-nsui-file-placeholder">' + ((eaNewSettingsUI.i18n && eaNewSettingsUI.i18n.noFileChosen) || (typeof i18n !== 'undefined' && i18n.noFileChosen) || 'No file chosen') + '</span>');
+                var noFileText = (eaNewSettingsUI.i18n && eaNewSettingsUI.i18n.noFileChosen) || (typeof i18n !== 'undefined' && i18n.noFileChosen) || 'No file chosen';
+                $info.empty().append($('<span class="ea-nsui-file-placeholder"></span>').text(noFileText));
             }
         }
 
@@ -1744,6 +1757,16 @@
 
                 $btnClearLogs.show();
 
+                var escErr = (typeof window.eaEscapeHtml === 'function')
+                    ? window.eaEscapeHtml
+                    : function (v) {
+                        return String(v === undefined || v === null ? '' : v)
+                            .replace(/&/g, '&amp;')
+                            .replace(/</g, '&lt;')
+                            .replace(/>/g, '&gt;')
+                            .replace(/"/g, '&quot;')
+                            .replace(/'/g, '&#39;');
+                    };
                 var html = '<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;">';
                 $.each(errors, function (i, err) {
                     var label = i18n.errorLbl || 'Error';
@@ -1761,10 +1784,10 @@
 
                     html += '<div style="background: #fdf2f2; border: 1px solid #fecdca; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;">';
                     html += '  <div>';
-                    html += '    <strong style="color: #b42318; font-size: 13px; display: block; margin-bottom: 4px;">' + label + '</strong>';
-                    html += '    <span style="font-size: 12.5px; color: #b42318; display: block; word-break: break-all;">' + errText + '</span>';
+                    html += '    <strong style="color: #b42318; font-size: 13px; display: block; margin-bottom: 4px;">' + escErr(label) + '</strong>';
+                    html += '    <span style="font-size: 12.5px; color: #b42318; display: block; word-break: break-all;">' + escErr(errText) + '</span>';
                     html += '  </div>';
-                    html += '  <button type="button" class="ea-nsui-btn ea-nsui-btn-ghost ea-nsui-btn-details" data-details="' + encodeURIComponent(err.errors_data || '') + '" style="margin-top: 12px; font-size: 11px; padding: 4px 8px; align-self: flex-start; border-color: #fda29b; color: #b42318; background: #fff;">' + (i18n.detailsLbl || 'Details') + '</button>';
+                    html += '  <button type="button" class="ea-nsui-btn ea-nsui-btn-ghost ea-nsui-btn-details" data-details="' + escErr(encodeURIComponent(err.errors_data || '')) + '" style="margin-top: 12px; font-size: 11px; padding: 4px 8px; align-self: flex-start; border-color: #fda29b; color: #b42318; background: #fff;">' + escErr(i18n.detailsLbl || 'Details') + '</button>';
                     html += '</div>';
                 });
                 html += '</div>';

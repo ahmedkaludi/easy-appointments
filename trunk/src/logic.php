@@ -442,8 +442,9 @@ class EALogic
 
                 // Subtract overlapping existing appointments (including block_before/after)
                 foreach ($appointments as $app) {
+                    $effective_end_date = (empty($app->end_date) || $app->end_date < $app->date) ? $app->date : $app->end_date;
                     $app_start_str = ($app->date == $day) ? $app->start : '00:00';
-                    $app_end_str   = ($app->end_date == $day) ? $app->end : '23:59';
+                    $app_end_str   = ($effective_end_date == $day) ? $app->end : '23:59';
                     $lower_time    = $this->parse_wall_time($app_start_str);
                     $upper_time    = $this->parse_wall_time($app_end_str);
 
@@ -796,8 +797,9 @@ class EALogic
 
         // check all no working times
         foreach ($appointments as $app) {
+            $effective_end_date = (empty($app->end_date) || $app->end_date < $app->date) ? $app->date : $app->end_date;
             $start = ($app->date == $day) ? $app->start : '00:00';
-            $end = ($app->end_date == $day) ? $app->end : '23:59';
+            $end = ($effective_end_date == $day) ? $app->end : '23:59';
 
             $lower_time = $this->parse_wall_time($start);
             $upper_time = $this->parse_wall_time($end);

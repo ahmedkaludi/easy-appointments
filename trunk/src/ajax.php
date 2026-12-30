@@ -1635,10 +1635,10 @@ class EAAjax
         $multiple_allowed = intval($this->options->get_option_value('is_multiple_booking_allowed', 0));
         $has_range = (!empty($data['end']) && $multiple_allowed === 1);
 
-        // sanitize input keys (exclude server-owned fields like user, created, status, price, ip, session)
+        // sanitize input keys (exclude server-owned fields like user, created, status, price, ip, session, end_date)
         $dont_remove = array(
             'location','service','worker','name','email','phone',
-            'date','start','end','end_date','description'
+            'date','start','end','description'
         );
 
         foreach ($data as $key => $rem) {
@@ -1691,12 +1691,12 @@ class EAAjax
                     continue;
                 }
 
-                $slot_end = $this->compute_appointment_end_time($data['date'], $slot_start, $duration);
+                $slot_meta = $this->compute_appointment_end_datetime($data['date'], $slot_start, $duration);
 
                 $single_data = $data;
                 $single_data['start'] = $slot_start;
-                $single_data['end']   = $slot_end;
-                $single_data['end_date'] = $data['date'];
+                $single_data['end']   = $slot_meta['end'];
+                $single_data['end_date'] = $slot_meta['end_date'];
                 $single_data['price'] = $service->price;
                 $single_data['recurrence_id'] = $recurrence_id;
                 $single_data['status'] = 'reservation';
@@ -1730,14 +1730,26 @@ class EAAjax
 
             $start_ts = strtotime($data['date'] . ' ' . $data['start'] . ' UTC');
             $end_ts   = strtotime($data['date'] . ' ' . $data['end'] . ' UTC');
+            $day_midnight_ts = strtotime($data['date'] . ' 00:00:00 UTC');
 
-            if ($end_ts <= $start_ts) {
+            if ($start_ts === false || $end_ts === false || $day_midnight_ts === false || $end_ts === $start_ts) {
+                $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Invalid range', 'easy-appointments'))));
+            }
+
+            if ($end_ts < $start_ts) {
                 $end_ts += 86400;
-                $data['end_date'] = gmdate('Y-m-d', $end_ts);
             }
 
             if ($end_ts <= $start_ts) {
                 $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Invalid range', 'easy-appointments'))));
+            }
+
+            if ($end_ts === ($day_midnight_ts + 86400)) {
+                $data['end']      = '23:59:59';
+                $data['end_date'] = $data['date'];
+            } else {
+                $data['end']      = gmdate('H:i', $end_ts);
+                $data['end_date'] = gmdate('Y-m-d', $end_ts);
             }
 
             // create map
@@ -1785,7 +1797,9 @@ class EAAjax
             $service = $this->models->get_row('ea_services', $data['service']);
             $data['price'] = $service->price;
 
-            $data['end'] = $this->compute_appointment_end_time($data['date'], $data['start'], $service->duration);
+            $end_meta = $this->compute_appointment_end_datetime($data['date'], $data['start'], $service->duration);
+            $data['end']      = $end_meta['end'];
+            $data['end_date'] = $end_meta['end_date'];
         }
 
         // store metadata
@@ -1822,7 +1836,7 @@ class EAAjax
         $table = 'ea_appointments';
         $allowed = array(
             'location', 'worker', 'name', 'email', 'phone',
-            'date', 'start', 'end_date', 'description'
+            'date', 'start', 'description'
         );
 
         $base = array();
@@ -1832,7 +1846,7 @@ class EAAjax
             }
         }
 
-        if (empty($base['end_date']) && !empty($base['date'])) {
+        if (!empty($base['date'])) {
             $base['end_date'] = $base['date'];
         }
 
@@ -1889,15 +1903,18 @@ class EAAjax
                 $this->send_err_json_result(wp_json_encode(array('err' => true, 'message' => esc_html__('Invalid service', 'easy-appointments'))));
             }
 
+            $seg_date   = gmdate('Y-m-d', $cursor_ts);
             $seg_start  = gmdate('H:i', $cursor_ts);
-            $seg_end    = $this->compute_appointment_end_time($base['date'], $seg_start, (int) $svc->duration);
+            $seg_meta   = $this->compute_appointment_end_datetime($seg_date, $seg_start, (int) $svc->duration);
             $cursor_ts += ((int) $svc->duration * 60);
 
             $seg_data = $base;
             $seg_data['id']            = null;
             $seg_data['service']       = $sid;
+            $seg_data['date']          = $seg_date;
             $seg_data['start']         = $seg_start;
-            $seg_data['end']           = $seg_end;
+            $seg_data['end']           = $seg_meta['end'];
+            $seg_data['end_date']      = $seg_meta['end_date'];
             $seg_data['price']         = $svc->price;
             $seg_data['recurrence_id'] = $group_id;
 
@@ -1949,7 +1966,7 @@ class EAAjax
         $data = $_GET;
 
         $allowed_keys = array(
-            'location', 'service', 'worker', 'name', 'email', 'phone', 'date', 'start', 'end', 'end_date',
+            'location', 'service', 'worker', 'name', 'email', 'phone', 'date', 'start', 'end',
             'description', 'repeat_booking', 'recurrence_id', 'repeat_start_date', 'repeat_end_date'
         );
 
@@ -2017,11 +2034,9 @@ class EAAjax
         // If custom repeat range provided, use that
         if ($repeat_booking > 0 && $repeat_start_date) {
             $initial_date = $repeat_start_date;
-            $initial_end_date = $repeat_start_date;
         } else {
             // Fallback to standard
             $initial_date = $data['date'];
-            $initial_end_date = isset($data['end_date']) ? $data['end_date'] : $initial_date;
         }
 
         if ($repeat_end_date && $connection_end_date) {
@@ -2034,29 +2049,29 @@ class EAAjax
 
 
         $success_ids = [];
+        $max_occurrences = 52;
         $i = 0;
-        while (true) {
+        while ($i < $max_occurrences) {
             $offset_weeks = $i * max(1, $repeat_booking);
             $current_date_ts = strtotime("+{$offset_weeks} weeks", strtotime($initial_date . ' UTC'));
-            $current_end_date_ts = strtotime("+{$offset_weeks} weeks", strtotime($initial_end_date . ' UTC'));
 
             if ($repeat_booking > 0 && $i > 0 && $connection_end_date && $current_date_ts > $connection_end_date) {
                 break;
             }
 
             $current_date = gmdate('Y-m-d', $current_date_ts);
-            $current_end_date = gmdate('Y-m-d', $current_end_date_ts);
+            $end_meta = $this->compute_appointment_end_datetime($current_date, $data['start'], $service->duration);
 
             $current_data = $data;
             $current_data['date'] = $current_date;
-            $current_data['end_date'] = $current_end_date;
+            $current_data['end_date'] = $end_meta['end_date'];
 
             if ($recurrence_id) {
                 $current_data['recurrence_id'] = $recurrence_id;
             }
 
             // Recalculate end time
-            $current_data['end'] = $this->compute_appointment_end_time($current_date, $data['start'], $service->duration);
+            $current_data['end'] = $end_meta['end'];
 
             // Check if the slot is still available
             $open_slots = $this->logic->get_open_slots($data['location'], $data['service'], $data['worker'], $current_date, null, true, $block_time);
@@ -4950,6 +4965,11 @@ class EAAjax
                 );
             }
 
+            // Ensure end_date is never empty or earlier than date
+            if (!empty($app_data['date']) && (empty($app_data['end_date']) || $app_data['end_date'] < $app_data['date'])) {
+                $app_data['end_date'] = $app_data['date'];
+            }
+
             if (
                 $this->type === 'UPDATE' &&
                 $old_appointment &&
@@ -5000,10 +5020,14 @@ class EAAjax
 
         foreach ($meta_fields as $value) {
             if (array_key_exists($value->slug, $data)) {
+                $raw_val = is_scalar($data[$value->slug]) ? (string) $data[$value->slug] : '';
+                if (in_array($this->type, array('GET', 'DELETE'), true)) {
+                    $raw_val = wp_unslash($raw_val);
+                }
                 $meta_data[] = array(
                     'app_id'   => null,
                     'field_id' => $value->id,
-                    'value'    => $data[$value->slug]
+                    'value'    => $this->sanitize_meta_field_value($value, $raw_val)
                 );
             }
         }
@@ -5180,12 +5204,8 @@ class EAAjax
 
     private function validate_admin_nonce()
     {
-        $value = $this->options->get_option_value('nonce.off', null);
-
-        if (!empty($value)) {
-            return;
-        }
-
+        // Admin AJAX endpoints must always validate the CSRF nonce regardless of
+        // the frontend caching option `nonce.off`.
         check_ajax_referer('wp_rest');
     }
 
@@ -5305,9 +5325,9 @@ class EAAjax
             return;
         }
 
-        $name    = isset($appointment['name']) ? $appointment['name'] : '';
-        $email   = isset($appointment['email']) ? $appointment['email'] : '';
-        $mobile  = isset($appointment['phone']) ? $appointment['phone'] : '';
+        $name    = isset($appointment['name']) ? sanitize_text_field($appointment['name']) : '';
+        $email   = isset($appointment['email']) ? sanitize_email($appointment['email']) : '';
+        $mobile  = isset($appointment['phone']) ? sanitize_text_field($appointment['phone']) : '';
 
         $current_user_id = get_current_user_id();
         $current_user = $current_user_id > 0 ? wp_get_current_user() : null;
@@ -5810,10 +5830,11 @@ class EAAjax
         if ( ! current_user_can('manage_options') && (int) ($appointment['user'] ?? 0) !== get_current_user_id() ) {
             wp_send_json_error(esc_html__('Unauthorized', 'easy-appointments'), 403);
         }
-        $name = sanitize_text_field(wp_unslash($data['name']));
-        $email = sanitize_email(wp_unslash($data['email']));
-        $phone = sanitize_text_field(wp_unslash($data['phone']));
-        $description = sanitize_text_field(wp_unslash($data['description']));
+        $name   = isset($data['name']) ? sanitize_text_field(wp_unslash($data['name'])) : '';
+        $email  = isset($data['email']) ? sanitize_email(wp_unslash($data['email'])) : '';
+        $mobile = isset($data['mobile'])
+            ? sanitize_text_field(wp_unslash($data['mobile']))
+            : (isset($data['phone']) ? sanitize_text_field(wp_unslash($data['phone'])) : '');
         $fields = 'ea_fields';
         $meta_fields = $this->models->get_all_rows('ea_meta_fields');
         $meta_data = array();
@@ -5823,7 +5844,7 @@ class EAAjax
                 $meta_data[] = array(
                     'app_id'   => null,
                     'field_id' => $value->id,
-                    'value'    => $data[$value->slug]
+                    'value'    => $this->sanitize_meta_field_value($value, wp_unslash($data[$value->slug]))
                 );
             }
         }
@@ -5834,35 +5855,81 @@ class EAAjax
             $value['app_id'] = $id;
             $this->models->replace($fields, $value, true, true);
         }
+
+        // Only update the customer record directly linked to this appointment
+        // so non-admins cannot overwrite arbitrary customer rows by email.
         $customer_id = isset($appointment['customer_id']) ? absint($appointment['customer_id']) : 0;
 
         if ($customer_id > 0) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-            $wpdb->update(
-                $wpdb->prefix . 'ea_customers',
-                [
-                    'name' => $name,
-                    'email' => $email,
-                    'phone' => $phone,
-                    'description' => $description
-                ],
-                ['id' => $customer_id]
-            );
-        } else {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-            $wpdb->update(
-                $wpdb->prefix . 'ea_customers',
-                [
-                    'name' => $name,
-                    'email' => $email,
-                    'phone' => $phone,
-                    'description' => $description
-                ],
-                ['email' => $email]
-            );
+            $customer_update = array();
+            if (isset($data['name'])) {
+                $customer_update['name'] = $name;
+            }
+            if (isset($data['email'])) {
+                $customer_update['email'] = $email;
+            }
+            if (isset($data['mobile']) || isset($data['phone'])) {
+                $customer_update['mobile'] = $mobile;
+            }
+
+            if (!empty($customer_update)) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+                $wpdb->update(
+                    $wpdb->prefix . 'ea_customers',
+                    $customer_update,
+                    ['id' => $customer_id]
+                );
+            }
         }
 
         wp_send_json_success();
+    }
+
+    /**
+     * Compute appointment end date and time from date, start time, and duration.
+     *
+     * If a booking ends right at midnight (00:00 of the next day), clamp it to
+     * 23:59:59 on the same date so same-day overlap checks, daily limits, and
+     * external calendar syncs remain consistent. Only advance end_date when the
+     * computed duration extends strictly past midnight.
+     *
+     * @param string $date
+     * @param string $start
+     * @param int    $duration_minutes
+     * @return array{end: string, end_date: string}
+     */
+    private function compute_appointment_end_datetime($date, $start, $duration_minutes)
+    {
+        $base_date = !empty($date) ? $date : '1970-01-01';
+        $start_ts  = strtotime($base_date . ' ' . $start . ' UTC');
+        $midnight  = strtotime($base_date . ' 00:00:00 UTC');
+
+        if ($start_ts === false || $midnight === false) {
+            return array(
+                'end'      => '',
+                'end_date' => $base_date,
+            );
+        }
+
+        $end_ts = $start_ts + (max(0, (int) $duration_minutes) * 60);
+        if ($end_ts === ($midnight + 86400)) {
+            return array(
+                'end'      => '23:59:59',
+                'end_date' => $base_date,
+            );
+        }
+
+        if ($end_ts > ($midnight + 86400)) {
+            return array(
+                'end'      => gmdate('H:i', $end_ts),
+                'end_date' => gmdate('Y-m-d', $end_ts),
+            );
+        }
+
+        return array(
+            'end'      => gmdate('H:i', $end_ts),
+            'end_date' => $base_date,
+        );
     }
 
     /**
@@ -5879,20 +5946,8 @@ class EAAjax
      */
     private function compute_appointment_end_time($date, $start, $duration_minutes)
     {
-        $base_date = !empty($date) ? $date : '1970-01-01';
-        $start_ts  = strtotime($base_date . ' ' . $start . ' UTC');
-        $midnight  = strtotime($base_date . ' 00:00:00 UTC');
-
-        if ($start_ts === false || $midnight === false) {
-            return '';
-        }
-
-        $end_ts = $start_ts + ((int) $duration_minutes * 60);
-        if ($end_ts === ($midnight + 86400)) {
-            return '23:59:59';
-        }
-
-        return gmdate('H:i', $end_ts);
+        $meta = $this->compute_appointment_end_datetime($date, $start, $duration_minutes);
+        return $meta['end'];
     }
 
 }

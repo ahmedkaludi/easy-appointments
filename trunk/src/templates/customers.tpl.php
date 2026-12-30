@@ -324,9 +324,7 @@ defined( 'ABSPATH' ) || exit;
         jQuery(document).on('click', '#ea-delete-all-customers', function(e) {
             console.log('111');
             e.preventDefault();
-            var ea_customer_delete_nonce = "<?php 
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-            echo wp_create_nonce('ea_customer_delete'); ?>";
+            var ea_customer_delete_nonce = "<?php echo esc_js(wp_create_nonce('ea_customer_delete')); ?>";
 
             if (!confirm('<?php echo esc_js(__('This will delete ALL customers. Are you sure?', 'easy-appointments')); ?>')) {
                 return;
@@ -537,9 +535,7 @@ defined( 'ABSPATH' ) || exit;
 
         function loadAppointments(custId, type = 'upcoming') {
             showScreenLoader();
-            var eaNonce = "<?php 
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-            echo wp_create_nonce('ea_customer_edit'); ?>";
+            var eaNonce = "<?php echo esc_js(wp_create_nonce('ea_customer_edit')); ?>";
             var my_modal = jQuery('#ea-customer-modal');
             my_modal.find('.edit-btn').attr('data-id', custId);
             jQuery.post(ajaxurl, {
@@ -549,64 +545,72 @@ defined( 'ABSPATH' ) || exit;
                 type: type
             }, function(res) {
                 if (res.success) {
-                    const c = res.data.customer;
-                    const a = res.data.appointments;
-                    my_modal.find('#ea-customer-info').html(
-                        '<div class="ea-customer-card">' +
-                        '<form id="ea-customer-info-form">' +
-                        '<div class="ea-info-grid">' +
+                    const c = res.data.customer || {};
+                    const a = Array.isArray(res.data.appointments) ? res.data.appointments : [];
+                    const $card = jQuery('<div class="ea-customer-card"></div>');
+                    const $form = jQuery('<form id="ea-customer-info-form"></form>');
+                    const $grid = jQuery('<div class="ea-info-grid"></div>');
 
-                        '<div><strong><?php echo esc_js(__('Name:', 'easy-appointments')); ?></strong></div>' +
-                        '<div>' +
-                        '<span class="ea-info-text">' + c.name + '</span>' +
-                        '<input type="hidden" name="ea_nonce" value="' + eaNonce + '">' +
-                        '<input type="hidden" name="id" class="ea-info-input" id="ea-cust-id" value="' + c.id + '" />' +
-                        '<input type="text" name="name" value="' + c.name + '" class="ea-info-input" style="display:none; width:100%;" required />' +
-                        '</div>' +
-
-                        '<div><strong><?php echo esc_js(__('Email:', 'easy-appointments')); ?></strong></div>' +
-                        '<div>' +
-                        '<span class="ea-info-text">' + c.email + '</span>' +
-                        '<input type="email" name="email" value="' + c.email + '" class="ea-info-input" style="display:none; width:100%;" required />' +
-                        '</div>' +
-
-                        '<div><strong><?php echo esc_js(__('Mobile:', 'easy-appointments')); ?></strong></div>' +
-                        '<div>' +
-                        '<span class="ea-info-text">' + c.mobile + '</span>' +
-                        '<input type="text" name="mobile" value="' + c.mobile + '" class="ea-info-input" style="display:none; width:100%;" required />' +
-                        '</div>' +
-
-                        '<div><strong><?php echo esc_js(__('Address:', 'easy-appointments')); ?></strong></div>' +
-                        '<div>' +
-                        '<span class="ea-info-text">' + (c.address || 'N/A') + '</span>' +
-                        '<textarea name="address" class="ea-info-input" style="display:none; width:100%;" rows="2">' + (c.address || '') + '</textarea>' +
-                        '</div>' +
-
-                        '</div>' +
-                        '<div class="ea-edit-actions" style="margin-top: 20px; display: none; justify-content: flex-end;">' +
-                        '<button type="button" class="button" id="ea-cancel-edit"><?php esc_html_e("Cancel", "easy-appointments"); ?></button>&nbsp;' +
-                        '<button type="submit" class="button button-primary"><?php esc_html_e("Save", "easy-appointments"); ?></button>' +
-                        '</div>' +
-                        '</form>' +
-                        '</div>'
+                    $grid.append(jQuery('<div></div>').append(jQuery('<strong></strong>').text('<?php echo esc_js(__('Name:', 'easy-appointments')); ?>')));
+                    $grid.append(
+                        jQuery('<div></div>')
+                            .append(jQuery('<span class="ea-info-text"></span>').text(c.name || ''))
+                            .append(jQuery('<input type="hidden" name="ea_nonce" />').val(eaNonce))
+                            .append(jQuery('<input type="hidden" name="id" class="ea-info-input" id="ea-cust-id" />').val(c.id || ''))
+                            .append(jQuery('<input type="text" name="name" class="ea-info-input" style="display:none; width:100%;" required />').val(c.name || ''))
                     );
 
+                    $grid.append(jQuery('<div></div>').append(jQuery('<strong></strong>').text('<?php echo esc_js(__('Email:', 'easy-appointments')); ?>')));
+                    $grid.append(
+                        jQuery('<div></div>')
+                            .append(jQuery('<span class="ea-info-text"></span>').text(c.email || ''))
+                            .append(jQuery('<input type="email" name="email" class="ea-info-input" style="display:none; width:100%;" required />').val(c.email || ''))
+                    );
 
+                    $grid.append(jQuery('<div></div>').append(jQuery('<strong></strong>').text('<?php echo esc_js(__('Mobile:', 'easy-appointments')); ?>')));
+                    $grid.append(
+                        jQuery('<div></div>')
+                            .append(jQuery('<span class="ea-info-text"></span>').text(c.mobile || ''))
+                            .append(jQuery('<input type="text" name="mobile" class="ea-info-input" style="display:none; width:100%;" required />').val(c.mobile || ''))
+                    );
 
+                    $grid.append(jQuery('<div></div>').append(jQuery('<strong></strong>').text('<?php echo esc_js(__('Address:', 'easy-appointments')); ?>')));
+                    $grid.append(
+                        jQuery('<div></div>')
+                            .append(jQuery('<span class="ea-info-text"></span>').text(c.address || 'N/A'))
+                            .append(jQuery('<textarea name="address" class="ea-info-input" style="display:none; width:100%;" rows="2"></textarea>').val(c.address || ''))
+                    );
 
-                    const appRows = a.map((item, index) => {
-                        return '<tr>' +
-                            '<td>' + (index + 1) + '</td>' +
-                            '<td>' + item.date + '</td>' +
-                            '<td>' + item.start + '</td>' +
-                            '<td>' + item.end + '</td>' +
-                            '<td>' + item.location_name + '</td>' +
-                            '<td>' + item.service_name + '</td>' +
-                            '<td>' + item.staff_name + '</td>' +
-                            '</tr>';
-                    }).join('');
+                    const $actions = jQuery('<div class="ea-edit-actions" style="margin-top: 20px; display: none; justify-content: flex-end;"></div>')
+                        .append(jQuery('<button type="button" class="button" id="ea-cancel-edit"></button>').text('<?php echo esc_js(__('Cancel', 'easy-appointments')); ?>'))
+                        .append(document.createTextNode('\u00A0'))
+                        .append(jQuery('<button type="submit" class="button button-primary"></button>').text('<?php echo esc_js(__('Save', 'easy-appointments')); ?>'));
 
-                    my_modal.find('#ea-customer-appointments').html(appRows || '<tr><td colspan="8"><?php echo esc_js(__('No appointments found.', 'easy-appointments')); ?></td></tr>');
+                    $form.append($grid).append($actions);
+                    $card.append($form);
+                    my_modal.find('#ea-customer-info').empty().append($card);
+
+                    const $apptTbody = my_modal.find('#ea-customer-appointments').empty();
+                    if (!a.length) {
+                        $apptTbody.append(
+                            jQuery('<tr></tr>').append(
+                                jQuery('<td colspan="7"></td>').text('<?php echo esc_js(__('No appointments found.', 'easy-appointments')); ?>')
+                            )
+                        );
+                    } else {
+                        a.forEach((item, index) => {
+                            $apptTbody.append(
+                                jQuery('<tr></tr>')
+                                    .append(jQuery('<td></td>').text(index + 1))
+                                    .append(jQuery('<td></td>').text(item.date || ''))
+                                    .append(jQuery('<td></td>').text(item.start || ''))
+                                    .append(jQuery('<td></td>').text(item.end || ''))
+                                    .append(jQuery('<td></td>').text(item.location_name || ''))
+                                    .append(jQuery('<td></td>').text(item.service_name || ''))
+                                    .append(jQuery('<td></td>').text(item.staff_name || ''))
+                            );
+                        });
+                    }
                     jQuery('#ea-customer-modal').css('right', '0');
                 }
                 hideScreenLoader();
@@ -756,9 +760,7 @@ defined( 'ABSPATH' ) || exit;
             }
 
             showScreenLoader();
-            var eaNonce = "<?php 
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-            echo wp_create_nonce('ea_customer_delete'); ?>";
+            var eaNonce = "<?php echo esc_js(wp_create_nonce('ea_customer_delete')); ?>";
 
             jQuery.post(ajaxurl, {
                 action: 'ea_delete_customer',
