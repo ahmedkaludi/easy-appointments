@@ -5,7 +5,7 @@ Tags: appointment, appointments, Booking, calendar, reservation
 Requires at least: 5.0
 Tested up to: 7.2
 Requires PHP: 5.3
-Stable tag: 4.0.8
+Stable tag: 4.0.8.1
 License: GPLv2
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -261,6 +261,12 @@ Terms of use and Policy : https://fullcalendar.io/license
 25. Admin panel - Report - Export page
 
 == Changelog ==
+
+= 4.0.8.1 (2026-12-30)
+* Fixed Stored XSS vulnerability in the Classic Customers screen (CVE-2026-137120, reported by duy.thai / Wordfence) and escaped related admin/frontend outputs
+* Fixed Public booking `end_date` validation and busy-slot handling so client input cannot bypass slot capacity or block schedules (reported by alkaariendra)
+* Fixed Admin AJAX nonce enforcement (`nonce.off` bypass) and customer data update sanitization/authorization
+* Fixed Console `TypeError` on the Classic Customers screen and missing `jquery-ui.css` asset 404 errors
 
 = 4.0.8 (2026-12-28)
 * Added Enable/disable toggle for services in New UI (hides disabled services from frontend booking) #119
